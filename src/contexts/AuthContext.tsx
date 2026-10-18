@@ -100,7 +100,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signUp(email: string, password: string) {
     if (!isConfigured) return { error: "La autenticación no está configurada en este entorno.", needsConfirmation: false };
-    const { data, error } = await createClient().auth.signUp({ email, password });
+    const { data, error } = await createClient().auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+      },
+    });
     if (error) return { error: readableAuthError(error.message), needsConfirmation: false };
     if (data.user && data.session) {
       setSession(data.session);
