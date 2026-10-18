@@ -160,6 +160,7 @@ function parseRole(role: unknown): UserRole | null {
 
 function readableAuthError(message: string): string {
   const normalized = message.toLowerCase();
+  if (normalized.includes("too many requests") || normalized.includes("rate limit") || normalized.includes("rate_limit")) return "Se alcanzó temporalmente el límite de registros. Espera unos minutos e inténtalo de nuevo.";
   if (normalized.includes("invalid login credentials")) return "Correo o contraseña incorrectos.";
   if (normalized.includes("user already registered")) return "Este correo ya está registrado.";
   if (normalized.includes("password")) return "La contraseña no cumple los requisitos de Supabase.";
