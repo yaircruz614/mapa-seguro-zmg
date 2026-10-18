@@ -31,11 +31,11 @@
 /* ── Reset ── */
 html, body {
   height: 100%;
-  height: 100dvh;
-  overflow: hidden;
+  min-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
-  overscroll-behavior: none;
 }
 
 /* ── Prevenir zoom en inputs en iOS (font-size >= 16px) ── */
