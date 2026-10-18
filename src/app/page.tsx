@@ -4,7 +4,7 @@
 
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { Suspense, useState, useCallback, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import Sidebar from "@/components/sidebar/Sidebar";
@@ -27,7 +27,7 @@ const MapRender = dynamic(() => import("@/components/map/MapRender"), {
   ),
 });
 
-export default function HomePage() {
+function HomePageContent() {
   const { isGuest, user, role, isLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -67,5 +67,19 @@ export default function HomePage() {
       {/* Map */}
       <MapRender />
     </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-dvh items-center justify-center bg-brand-dark text-sm text-gray-400">
+          Cargando...
+        </div>
+      }
+    >
+      <HomePageContent />
+    </Suspense>
   );
 }
