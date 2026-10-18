@@ -40,7 +40,7 @@ function HomePageContent() {
   }, [role, router, showMap]);
 
   if (isLoading) return <div className="flex min-h-dvh items-center justify-center bg-brand-dark text-sm text-gray-400">Verificando sesión...</div>;
-  if (!isGuest && !user) return <AuthScreen />;
+  if (!isGuest && (!user || !role)) return <AuthScreen />;
 
   return (
     <div className="flex h-dvh h-screen overflow-hidden">
