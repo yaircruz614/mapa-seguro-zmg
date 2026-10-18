@@ -7,7 +7,7 @@ export async function middleware(request: NextRequest) {
   const response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const protectedPath = /^\/(admin|tutor|student|parent)(\/|$)/.test(request.nextUrl.pathname);
+  const protectedPath = /^\/(admin|tutor|student|parent|assisted)(\/|$)/.test(request.nextUrl.pathname);
   if (!protectedPath || !url || !key) return response;
 
   const supabase = createServerClient(url, key, {
@@ -35,5 +35,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/tutor/:path*", "/student/:path*", "/parent/:path*"],
+  matcher: ["/admin/:path*", "/tutor/:path*", "/student/:path*", "/parent/:path*", "/assisted/:path*"],
 };

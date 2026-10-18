@@ -155,7 +155,7 @@ function toUserProfile(user: { id: string; email?: string; user_metadata?: Recor
 }
 
 function parseRole(role: unknown): UserRole | null {
-  return role === UserRole.ADMIN || role === UserRole.TUTOR || role === UserRole.STUDENT || role === UserRole.PARENT ? role : null;
+  return role === UserRole.ADMIN || role === UserRole.TUTOR || role === UserRole.STUDENT || role === UserRole.PARENT || role === UserRole.ASSISTED ? role : null;
 }
 
 function readableAuthError(message: string): string {

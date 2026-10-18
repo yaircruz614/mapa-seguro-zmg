@@ -5,9 +5,10 @@ import { UserRole } from "@/types";
 
 const copy: Record<UserRole, { title: string; detail: string }> = {
   [UserRole.ADMIN]: { title: "Centro de comando", detail: "Administra usuarios, perfiles y operaciones de la plataforma." },
-  [UserRole.TUTOR]: { title: "Panel de tutor", detail: "Administra tu perfil docente y tus oportunidades para enseñar." },
+  [UserRole.TUTOR]: { title: "Panel de tutor académico", detail: "Administra tu perfil docente y tus oportunidades para enseñar." },
   [UserRole.STUDENT]: { title: "Explorar aprendizaje", detail: "Encuentra opciones de aprendizaje adecuadas para tus metas." },
-  [UserRole.PARENT]: { title: "Gestión familiar", detail: "Administra el perfil de aprendizaje de un menor de edad." },
+  [UserRole.PARENT]: { title: "Gestión de personas a tu cargo", detail: "Administra perfiles de niños, personas que requieren apoyo y personas mayores bajo tu responsabilidad." },
+  [UserRole.ASSISTED]: { title: "Perfil de apoyo", detail: "Tu perfil debe estar vinculado a un padre, tutor o responsable para recibir acompañamiento." },
 };
 
 export default function RoleLanding({ role }: { role: UserRole }) {

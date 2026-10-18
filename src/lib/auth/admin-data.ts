@@ -45,12 +45,12 @@ export async function getAdminDashboardData(query = "", requestedPage = 1): Prom
   const filtered = normalizedQuery ? rows.filter((row) => `${row.name} ${row.email} ${row.role ?? ""}`.toLowerCase().includes(normalizedQuery)) : rows;
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const page = Math.min(Math.max(1, requestedPage), pageCount);
-  const roleCounts = { [UserRole.ADMIN]: 0, [UserRole.TUTOR]: 0, [UserRole.STUDENT]: 0, [UserRole.PARENT]: 0 };
+  const roleCounts = { [UserRole.ADMIN]: 0, [UserRole.TUTOR]: 0, [UserRole.STUDENT]: 0, [UserRole.PARENT]: 0, [UserRole.ASSISTED]: 0 };
   rows.forEach((row) => { if (row.role) roleCounts[row.role] += 1; });
 
   return { users: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), totalUsers: rows.length, roleCounts, activePois: POI_DATA.length, recentAlerts: 0, page, pageCount, query };
 }
 
 function parseRole(role: unknown): UserRole | null {
-  return role === UserRole.ADMIN || role === UserRole.TUTOR || role === UserRole.STUDENT || role === UserRole.PARENT ? role : null;
+  return role === UserRole.ADMIN || role === UserRole.TUTOR || role === UserRole.STUDENT || role === UserRole.PARENT || role === UserRole.ASSISTED ? role : null;
 }

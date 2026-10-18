@@ -27,6 +27,7 @@ export enum UserRole {
   TUTOR = "TUTOR",
   STUDENT = "STUDENT",
   PARENT = "PARENT",
+  ASSISTED = "ASSISTED",
 }
 
 export interface TutorProfile {

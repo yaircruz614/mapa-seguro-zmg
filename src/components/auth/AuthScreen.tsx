@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { ArrowRight, GraduationCap, LockKeyhole, Mail, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowRight, HeartHandshake, LockKeyhole, Mail, ShieldCheck, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { UserRole } from "@/types";
@@ -11,6 +11,7 @@ const destinations: Record<UserRole, string> = {
   [UserRole.TUTOR]: "/tutor/dashboard",
   [UserRole.STUDENT]: "/student/explore",
   [UserRole.PARENT]: "/parent/manage",
+  [UserRole.ASSISTED]: "/assisted/profile",
 };
 
 export default function AuthScreen() {
@@ -63,13 +64,14 @@ export default function AuthScreen() {
           <section className="w-full rounded-2xl border border-brand-border bg-brand-panel p-7 shadow-2xl sm:p-12">
             <p className="mb-10 flex items-center gap-2 font-display text-xl font-bold tracking-tight"><span className="h-2.5 w-2.5 rounded-full bg-accent-green shadow-[0_0_14px_#34d399]" /> Mapa seguro ZMG</p>
             <p className="font-mono text-xs uppercase tracking-[0.22em] text-accent-green">Configura tu experiencia</p>
-            <h1 className="mt-3 font-display text-3xl text-white sm:text-4xl">¿Cómo vas a usar la plataforma?</h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-gray-400">Elige un perfil para mostrarte las herramientas adecuadas. Podrás completar tus datos después.</p>
+            <h1 className="mt-3 font-display text-3xl text-white sm:text-4xl">Elige el perfil que vas a administrar</h1>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-gray-400">Selecciona la opción que describe a la persona que usará o administrará la cuenta.</p>
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
-              <RoleOption active={selectedRole === UserRole.TUTOR} icon={<GraduationCap size={22} />} title="Tutor" detail="Para quienes van a enseñar." onClick={() => setSelectedRole(UserRole.TUTOR)} />
-              <RoleOption active={selectedRole === UserRole.STUDENT} icon={<UserRound size={22} />} title="Estudiante" detail="Para jóvenes o adultos que buscan aprender." onClick={() => setSelectedRole(UserRole.STUDENT)} />
-              <RoleOption active={selectedRole === UserRole.PARENT} icon={<ShieldCheck size={22} />} title="Padre / Tutor Legal" detail="Para administrar el perfil de un menor." onClick={() => setSelectedRole(UserRole.PARENT)} />
+              <RoleOption active={selectedRole === UserRole.PARENT} icon={<ShieldCheck size={22} />} title="Padre o tutor responsable" detail="Administra perfiles de menores y personas que requieren apoyo." example="Ejemplo: mamá, papá o responsable legal." onClick={() => setSelectedRole(UserRole.PARENT)} />
+              <RoleOption active={selectedRole === UserRole.STUDENT} icon={<UserRound size={22} />} title="Niño o menor de edad" detail="Perfil para una persona menor de edad, vinculado a un responsable." example="Ejemplo: hijo, hija o adolescente." onClick={() => setSelectedRole(UserRole.STUDENT)} />
+              <RoleOption active={selectedRole === UserRole.ASSISTED} icon={<HeartHandshake size={22} />} title="Persona que requiere apoyo" detail="Para personas con necesidades de asistencia o personas mayores." example="Su perfil lo administra un padre, tutor o responsable." onClick={() => setSelectedRole(UserRole.ASSISTED)} />
             </div>
+            <p className="mt-5 rounded-lg border border-brand-border bg-brand-dark/40 px-3 py-3 text-xs leading-5 text-gray-400">Los perfiles de menores y personas que requieren apoyo deben estar vinculados a un padre, tutor o responsable.</p>
             {error && <p role="alert" className="mt-5 rounded-lg border border-accent-red/30 bg-accent-red/10 px-3 py-2 text-sm text-accent-red">{error}</p>}
             <button disabled={isSubmitting} onClick={() => void handleOnboarding()} className="mt-7 w-full rounded-lg bg-accent-green px-4 py-3 font-semibold text-brand-dark transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50">{isSubmitting ? "Guardando..." : "Continuar"}</button>
           </section>
@@ -97,6 +99,6 @@ export default function AuthScreen() {
   );
 }
 
-function RoleOption({ active, icon, title, detail, onClick }: { active: boolean; icon: React.ReactNode; title: string; detail: string; onClick: () => void }) {
-  return <button type="button" onClick={onClick} className={`rounded-xl border p-4 text-left transition ${active ? "border-accent-green bg-accent-green/10 text-white" : "border-brand-border bg-brand-dark/40 text-gray-400 hover:border-gray-400"}`}><span className={active ? "text-accent-green" : "text-gray-500"}>{icon}</span><strong className="mt-3 block text-sm">{title}</strong><span className="mt-1 block text-xs leading-5">{detail}</span></button>;
+function RoleOption({ active, icon, title, detail, example, onClick }: { active: boolean; icon: React.ReactNode; title: string; detail: string; example: string; onClick: () => void }) {
+  return <button type="button" onClick={onClick} aria-pressed={active} className={`rounded-xl border p-4 text-left transition ${active ? "border-accent-green bg-accent-green/10 text-white" : "border-brand-border bg-brand-dark/40 text-gray-400 hover:border-gray-400"}`}><span className={active ? "text-accent-green" : "text-gray-500"}>{icon}</span><strong className="mt-3 block text-sm">{title}</strong><span className="mt-1 block text-xs leading-5">{detail}</span><span className="mt-2 block text-[11px] leading-4 text-gray-500">{example}</span></button>;
 }
