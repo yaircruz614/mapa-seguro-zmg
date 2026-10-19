@@ -56,19 +56,21 @@ export default function ResponsibleDashboard() {
       setIsLoading(false);
       return;
     }
+    const userId = user.id;
+    const userName = user.name;
 
     async function loadDashboard() {
       const supabase = createClient();
       const [{ data: parentProfile }, { data: emergencyContacts, error: contactsError }] = await Promise.all([
-        supabase.from("parent_profiles").select("full_name, preferred_name, phone, relationship, city, address, emergency_contact_name, emergency_contact_phone, notification_preferences, privacy_preferences").eq("user_id", user.id).maybeSingle(),
-        supabase.from("emergency_contacts").select("id, name, phone, relationship, priority").eq("responsible_id", user.id).order("priority", { ascending: true }),
+        supabase.from("parent_profiles").select("full_name, preferred_name, phone, relationship, city, address, emergency_contact_name, emergency_contact_phone, notification_preferences, privacy_preferences").eq("user_id", userId).maybeSingle(),
+        supabase.from("emergency_contacts").select("id, name, phone, relationship, priority").eq("responsible_id", userId).order("priority", { ascending: true }),
       ]);
 
       if (parentProfile) {
         const notifications = parentProfile.notification_preferences as { enabled?: boolean } | null;
         const privacy = parentProfile.privacy_preferences as { locationSharing?: boolean } | null;
         setProfile({
-          fullName: parentProfile.full_name ?? user.name,
+          fullName: parentProfile.full_name ?? userName,
           preferredName: parentProfile.preferred_name ?? "",
           phone: parentProfile.phone ?? "",
           relationship: parentProfile.relationship ?? "",
@@ -80,7 +82,7 @@ export default function ResponsibleDashboard() {
           locationSharingEnabled: privacy?.locationSharing ?? false,
         });
       } else {
-        setProfile((current) => ({ ...current, fullName: user.name, preferredName: user.name }));
+        setProfile((current) => ({ ...current, fullName: userName, preferredName: userName }));
       }
 
       if (!contactsError) setContacts((emergencyContacts ?? []) as EmergencyContact[]);
