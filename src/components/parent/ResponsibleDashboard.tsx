@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { AlertTriangle, Bell, Check, HeartHandshake, LayoutDashboard, LockKeyhole, LogOut, MapPin, Pencil, Plus, Settings, ShieldCheck, Trash2, UserRound, Users, X } from "lucide-react";
+import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase/client";
 
@@ -201,6 +202,7 @@ export default function ResponsibleDashboard() {
             <NavButton icon={<AlertTriangle size={15} />} label="Alertas" onClick={() => goToSection("alerts")} />
             <NavButton icon={<LockKeyhole size={15} />} label="Privacidad" onClick={() => goToSection("privacy")} />
             <NavButton icon={<Settings size={15} />} label="Configuración" onClick={() => goToSection("settings")} />
+            <Link href="/?view=map" className="ml-2 inline-flex items-center gap-2 rounded-lg bg-accent-green px-3 py-2 text-xs font-semibold text-brand-dark transition hover:bg-emerald-300"><MapPin size={15} /> Volver al mapa</Link>
             <button type="button" onClick={() => void handleSignOut()} className="ml-2 inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-gray-400 transition hover:bg-accent-red/10 hover:text-accent-red"><LogOut size={15} /> Cerrar sesión</button>
           </div>
         </nav>
