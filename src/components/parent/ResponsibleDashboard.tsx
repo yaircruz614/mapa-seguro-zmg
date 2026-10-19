@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { AlertTriangle, Bell, Check, HeartHandshake, LayoutDashboard, LockKeyhole, LogOut, MapPin, Plus, Settings, ShieldCheck, Trash2, UserRound, Users } from "lucide-react";
+import { AlertTriangle, Bell, Check, HeartHandshake, LayoutDashboard, LockKeyhole, LogOut, MapPin, Pencil, Plus, Settings, ShieldCheck, Trash2, UserRound, Users, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase/client";
 
@@ -46,6 +46,7 @@ export default function ResponsibleDashboard() {
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [contactRelationship, setContactRelationship] = useState("");
+  const [editingContactId, setEditingContactId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -134,18 +135,37 @@ export default function ResponsibleDashboard() {
     if (!user?.id || !contactName.trim() || !contactPhone.trim()) return;
     setError(null);
     const supabase = createClient();
-    const { data, error: contactError } = await supabase.from("emergency_contacts").insert({
+    const contactValues = {
       responsible_id: user.id,
       name: contactName.trim(),
       phone: contactPhone.trim(),
       relationship: contactRelationship.trim() || null,
-      priority: contacts.length + 1,
-    }).select("id, name, phone, relationship, priority").single();
+      priority: editingContactId ? contacts.find((contact) => contact.id === editingContactId)?.priority ?? 1 : contacts.length + 1,
+    };
+    const { data, error: contactError } = editingContactId
+      ? await supabase.from("emergency_contacts").update(contactValues).eq("id", editingContactId).select("id, name, phone, relationship, priority").single()
+      : await supabase.from("emergency_contacts").insert(contactValues).select("id, name, phone, relationship, priority").single();
     if (contactError) {
-      setError("No se pudo agregar el contacto de emergencia.");
+      setError(editingContactId ? "No se pudo actualizar el contacto de emergencia." : "No se pudo agregar el contacto de emergencia.");
       return;
     }
-    setContacts((current) => [...current, data as EmergencyContact]);
+    setContacts((current) => editingContactId ? current.map((contact) => contact.id === editingContactId ? data as EmergencyContact : contact) : [...current, data as EmergencyContact]);
+    setContactName("");
+    setContactPhone("");
+    setContactRelationship("");
+    setEditingContactId(null);
+  }
+
+  function startEditingContact(contact: EmergencyContact) {
+    setEditingContactId(contact.id);
+    setContactName(contact.name);
+    setContactPhone(contact.phone);
+    setContactRelationship(contact.relationship ?? "");
+    goToSection("contacts");
+  }
+
+  function cancelEditingContact() {
+    setEditingContactId(null);
     setContactName("");
     setContactPhone("");
     setContactRelationship("");
@@ -214,7 +234,7 @@ export default function ResponsibleDashboard() {
           <section id="dependents" className="scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<Users size={20} />} title="Personas a mi cargo" /><p className="mt-4 text-sm leading-6 text-gray-400">Más adelante podrás agregar perfiles de menores y personas que requieren apoyo, con permisos y vínculos seguros.</p><div className="mt-6 rounded-xl border border-dashed border-brand-border bg-brand-dark/40 p-5 text-center"><HeartHandshake className="mx-auto text-gray-500" size={28} /><p className="mt-3 text-sm font-medium text-white">Aún no hay personas vinculadas</p><p className="mt-1 text-xs leading-5 text-gray-500">Esta función quedará disponible cuando se habiliten los perfiles dependientes.</p><button type="button" disabled className="mt-4 inline-flex items-center gap-2 rounded-lg border border-brand-border px-3 py-2 text-xs text-gray-500"><Plus size={14} /> Próximamente</button></div></section>
         </div>
 
-        <section id="contacts" className="mt-5 scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<Bell size={20} />} title="Contactos de emergencia" /><p className="mt-2 text-xs text-gray-500">Agrega personas que puedan ayudarte si una persona dependiente necesita atención.</p><form onSubmit={addContact} className="mt-5 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]"><input value={contactName} onChange={(event) => setContactName(event.target.value)} placeholder="Nombre" required className="rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><input value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} placeholder="Teléfono" required className="rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><input value={contactRelationship} onChange={(event) => setContactRelationship(event.target.value)} placeholder="Relación" className="rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><button className="inline-flex items-center justify-center gap-2 rounded-lg border border-accent-green/50 px-4 py-3 text-sm font-semibold text-accent-green hover:bg-accent-green/10"><Plus size={16} /> Agregar</button></form><div className="mt-5 grid gap-3 md:grid-cols-2">{contacts.map((contact) => <article key={contact.id} className="flex items-center justify-between rounded-xl border border-brand-border bg-brand-dark/40 p-4"><div><p className="text-sm font-medium text-white">{contact.name}</p><p className="mt-1 text-xs text-gray-500">{contact.relationship || "Contacto de emergencia"} · {contact.phone}</p></div><button type="button" onClick={() => void removeContact(contact.id)} aria-label={`Eliminar a ${contact.name}`} className="rounded-md p-2 text-gray-500 hover:bg-accent-red/10 hover:text-accent-red"><Trash2 size={16} /></button></article>)}</div>{contacts.length === 0 && <p className="mt-5 text-sm text-gray-500">Todavía no has agregado contactos.</p>}</section>
+        <section id="contacts" className="mt-5 scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<Bell size={20} />} title="Contactos de emergencia" /><p className="mt-2 text-xs text-gray-500">Agrega personas que puedan ayudarte si una persona dependiente necesita atención.</p><form onSubmit={addContact} className="mt-5 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto_auto]"><input value={contactName} onChange={(event) => setContactName(event.target.value)} placeholder="Nombre" required className="rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><input value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} placeholder="Teléfono" required className="rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><input value={contactRelationship} onChange={(event) => setContactRelationship(event.target.value)} placeholder="Relación" className="rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><button className="inline-flex items-center justify-center gap-2 rounded-lg border border-accent-green/50 px-4 py-3 text-sm font-semibold text-accent-green hover:bg-accent-green/10"><Plus size={16} /> {editingContactId ? "Guardar" : "Agregar"}</button>{editingContactId && <button type="button" onClick={cancelEditingContact} className="inline-flex items-center justify-center gap-2 rounded-lg border border-brand-border px-4 py-3 text-sm text-gray-400 hover:text-white"><X size={16} /> Cancelar</button>}</form><div className="mt-5 grid gap-3 md:grid-cols-2">{contacts.map((contact) => <article key={contact.id} className="flex items-center justify-between rounded-xl border border-brand-border bg-brand-dark/40 p-4"><div><p className="text-sm font-medium text-white">{contact.name}</p><p className="mt-1 text-xs text-gray-500">{contact.relationship || "Contacto de emergencia"} · {contact.phone}</p></div><div className="flex items-center gap-1"><button type="button" onClick={() => startEditingContact(contact)} aria-label={`Editar a ${contact.name}`} className="rounded-md p-2 text-gray-500 hover:bg-brand-card hover:text-white"><Pencil size={16} /></button><button type="button" onClick={() => void removeContact(contact.id)} aria-label={`Eliminar a ${contact.name}`} className="rounded-md p-2 text-gray-500 hover:bg-accent-red/10 hover:text-accent-red"><Trash2 size={16} /></button></div></article>)}</div>{contacts.length === 0 && <p className="mt-5 text-sm text-gray-500">Todavía no has agregado contactos.</p>}</section>
 
         <div className="mt-5 grid gap-5 lg:grid-cols-2">
           <section id="alerts" className="scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<AlertTriangle size={20} />} title="Alertas" /><div className="mt-5 rounded-xl border border-dashed border-brand-border bg-brand-dark/40 p-5"><p className="text-sm font-medium text-white">No tienes alertas nuevas</p><p className="mt-1 text-xs leading-5 text-gray-500">Aquí aparecerán alertas de seguridad, solicitudes de ayuda y cambios importantes en tus permisos.</p></div></section>
