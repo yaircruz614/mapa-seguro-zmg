@@ -1,8 +1,7 @@
 "use client";
 
-import RoleLanding from "@/components/auth/RoleLanding";
-import { UserRole } from "@/types";
+import ResponsibleDashboard from "@/components/parent/ResponsibleDashboard";
 
 export default function ParentManagePage() {
-  return <RoleLanding role={UserRole.PARENT} />;
+  return <ResponsibleDashboard />;
 }

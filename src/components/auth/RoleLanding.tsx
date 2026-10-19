@@ -5,7 +5,7 @@ import { UserRole } from "@/types";
 
 const copy: Record<UserRole, { title: string; detail: string }> = {
   [UserRole.ADMIN]: { title: "Centro de comando", detail: "Administra usuarios, perfiles y operaciones de la plataforma." },
-  [UserRole.TUTOR]: { title: "Panel de tutor académico", detail: "Administra tu perfil docente y tus oportunidades para enseñar." },
+  [UserRole.TUTOR]: { title: "Gestión como tutor legal", detail: "Administra la información de las personas que están bajo tu responsabilidad." },
   [UserRole.STUDENT]: { title: "Explorar aprendizaje", detail: "Encuentra opciones de aprendizaje adecuadas para tus metas." },
   [UserRole.PARENT]: { title: "Gestión de personas a tu cargo", detail: "Administra perfiles de niños, personas que requieren apoyo y personas mayores bajo tu responsabilidad." },
   [UserRole.ASSISTED]: { title: "Perfil de apoyo", detail: "Tu perfil debe estar vinculado a un padre, tutor o responsable para recibir acompañamiento." },

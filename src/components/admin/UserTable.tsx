@@ -63,7 +63,7 @@ export default function UserTable({ users }: { users: AdminUserRow[] }) {
 }
 
 function RoleBadge({ role }: { role: UserRole | null }) {
-  const labels: Record<UserRole, string> = { [UserRole.ADMIN]: "Administrador", [UserRole.TUTOR]: "Tutor académico", [UserRole.STUDENT]: "Menor de edad", [UserRole.PARENT]: "Responsable", [UserRole.ASSISTED]: "Persona que requiere apoyo" };
+  const labels: Record<UserRole, string> = { [UserRole.ADMIN]: "Administrador", [UserRole.TUTOR]: "Tutor legal", [UserRole.STUDENT]: "Menor de edad", [UserRole.PARENT]: "Responsable", [UserRole.ASSISTED]: "Persona que requiere apoyo" };
   const label = role ? labels[role] : "Sin onboarding";
   const color = role === UserRole.ADMIN ? "text-accent-purple border-accent-purple/30" : role === UserRole.TUTOR ? "text-accent-blue border-accent-blue/30" : role === UserRole.STUDENT ? "text-accent-green border-accent-green/30" : role === UserRole.ASSISTED ? "text-accent-yellow border-accent-yellow/30" : "text-gray-400 border-brand-border";
   return <span className={`rounded-full border px-2 py-1 text-[10px] font-medium ${color}`}>{label}</span>;

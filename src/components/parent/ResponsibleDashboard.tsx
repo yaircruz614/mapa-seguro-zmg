@@ -1,0 +1,202 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import { Bell, Check, HeartHandshake, MapPin, Plus, ShieldCheck, Trash2, Users } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { createClient } from "@/lib/supabase/client";
+
+type ProfileForm = {
+  fullName: string;
+  preferredName: string;
+  phone: string;
+  relationship: string;
+  city: string;
+  address: string;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
+  notificationsEnabled: boolean;
+  locationSharingEnabled: boolean;
+};
+
+type EmergencyContact = {
+  id: string;
+  name: string;
+  phone: string;
+  relationship: string | null;
+  priority: number;
+};
+
+const emptyProfile: ProfileForm = {
+  fullName: "",
+  preferredName: "",
+  phone: "",
+  relationship: "",
+  city: "",
+  address: "",
+  emergencyContactName: "",
+  emergencyContactPhone: "",
+  notificationsEnabled: true,
+  locationSharingEnabled: false,
+};
+
+export default function ResponsibleDashboard() {
+  const { user } = useAuth();
+  const [profile, setProfile] = useState<ProfileForm>(emptyProfile);
+  const [contacts, setContacts] = useState<EmergencyContact[]>([]);
+  const [contactName, setContactName] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [contactRelationship, setContactRelationship] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setIsLoading(false);
+      return;
+    }
+
+    async function loadDashboard() {
+      const supabase = createClient();
+      const [{ data: parentProfile }, { data: emergencyContacts, error: contactsError }] = await Promise.all([
+        supabase.from("parent_profiles").select("full_name, preferred_name, phone, relationship, city, address, emergency_contact_name, emergency_contact_phone, notification_preferences, privacy_preferences").eq("user_id", user.id).maybeSingle(),
+        supabase.from("emergency_contacts").select("id, name, phone, relationship, priority").eq("responsible_id", user.id).order("priority", { ascending: true }),
+      ]);
+
+      if (parentProfile) {
+        const notifications = parentProfile.notification_preferences as { enabled?: boolean } | null;
+        const privacy = parentProfile.privacy_preferences as { locationSharing?: boolean } | null;
+        setProfile({
+          fullName: parentProfile.full_name ?? user.name,
+          preferredName: parentProfile.preferred_name ?? "",
+          phone: parentProfile.phone ?? "",
+          relationship: parentProfile.relationship ?? "",
+          city: parentProfile.city ?? "",
+          address: parentProfile.address ?? "",
+          emergencyContactName: parentProfile.emergency_contact_name ?? "",
+          emergencyContactPhone: parentProfile.emergency_contact_phone ?? "",
+          notificationsEnabled: notifications?.enabled ?? true,
+          locationSharingEnabled: privacy?.locationSharing ?? false,
+        });
+      } else {
+        setProfile((current) => ({ ...current, fullName: user.name, preferredName: user.name }));
+      }
+
+      if (!contactsError) setContacts((emergencyContacts ?? []) as EmergencyContact[]);
+      setIsLoading(false);
+    }
+
+    void loadDashboard();
+  }, [user]);
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user?.id) return;
+    setIsSaving(true);
+    setMessage(null);
+    setError(null);
+    const supabase = createClient();
+    const { error: saveError } = await supabase.from("parent_profiles").upsert({
+      user_id: user.id,
+      full_name: profile.fullName.trim(),
+      preferred_name: profile.preferredName.trim() || null,
+      phone: profile.phone.trim() || null,
+      relationship: profile.relationship.trim() || null,
+      city: profile.city.trim() || null,
+      address: profile.address.trim() || null,
+      emergency_contact_name: profile.emergencyContactName.trim() || null,
+      emergency_contact_phone: profile.emergencyContactPhone.trim() || null,
+      notification_preferences: { enabled: profile.notificationsEnabled },
+      privacy_preferences: { locationSharing: profile.locationSharingEnabled },
+    }, { onConflict: "user_id" });
+    setIsSaving(false);
+    if (saveError) {
+      setError("No se pudo guardar tu perfil. Verifica que la migración del responsable esté aplicada en Supabase.");
+      return;
+    }
+    setMessage("Tu información se guardó correctamente.");
+  }
+
+  async function addContact(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user?.id || !contactName.trim() || !contactPhone.trim()) return;
+    setError(null);
+    const supabase = createClient();
+    const { data, error: contactError } = await supabase.from("emergency_contacts").insert({
+      responsible_id: user.id,
+      name: contactName.trim(),
+      phone: contactPhone.trim(),
+      relationship: contactRelationship.trim() || null,
+      priority: contacts.length + 1,
+    }).select("id, name, phone, relationship, priority").single();
+    if (contactError) {
+      setError("No se pudo agregar el contacto de emergencia.");
+      return;
+    }
+    setContacts((current) => [...current, data as EmergencyContact]);
+    setContactName("");
+    setContactPhone("");
+    setContactRelationship("");
+  }
+
+  async function removeContact(id: string) {
+    const supabase = createClient();
+    const { error: removeError } = await supabase.from("emergency_contacts").delete().eq("id", id);
+    if (removeError) {
+      setError("No se pudo eliminar el contacto.");
+      return;
+    }
+    setContacts((current) => current.filter((contact) => contact.id !== id));
+  }
+
+  if (isLoading) return <main className="flex min-h-dvh items-center justify-center bg-brand-dark text-sm text-gray-400">Cargando tu perfil...</main>;
+
+  return (
+    <main className="min-h-dvh bg-brand-dark px-5 py-8 text-gray-200 sm:px-8">
+      <div className="mx-auto max-w-6xl">
+        <header className="border-b border-brand-border pb-7">
+          <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-accent-green">Perfil responsable</p>
+          <h1 className="mt-2 font-display text-4xl text-white">Hola, {profile.preferredName || profile.fullName || user?.name}</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-400">Gestiona desde aquí la información de las personas que están bajo tu responsabilidad. Tus dependientes no quedarán visibles públicamente.</p>
+        </header>
+
+        {(message || error) && <p role={error ? "alert" : "status"} className={`mt-6 rounded-lg border px-4 py-3 text-sm ${error ? "border-accent-red/30 bg-accent-red/10 text-accent-red" : "border-accent-green/30 bg-accent-green/10 text-accent-green"}`}>{error ?? message}</p>}
+
+        <div className="mt-8 grid gap-5 lg:grid-cols-[1.25fr_0.75fr]">
+          <form onSubmit={saveProfile} className="rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8">
+            <div className="flex items-start gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-green/10 text-accent-green"><ShieldCheck size={20} /></span><div><h2 className="font-display text-2xl text-white">Tu información</h2><p className="mt-1 text-xs text-gray-500">Estos datos solo se usan para gestionar tu cuenta responsable.</p></div></div>
+            <div className="mt-7 grid gap-4 sm:grid-cols-2">
+              <Field label="Nombre completo" value={profile.fullName} onChange={(value) => setProfile({ ...profile, fullName: value })} required />
+              <Field label="Nombre preferido" value={profile.preferredName} onChange={(value) => setProfile({ ...profile, preferredName: value })} />
+              <Field label="Teléfono" value={profile.phone} onChange={(value) => setProfile({ ...profile, phone: value })} type="tel" />
+              <Field label="Relación" value={profile.relationship} onChange={(value) => setProfile({ ...profile, relationship: value })} placeholder="Ej. padre, madre o tutor legal" />
+              <Field label="Ciudad o zona" value={profile.city} onChange={(value) => setProfile({ ...profile, city: value })} />
+              <Field label="Dirección (opcional)" value={profile.address} onChange={(value) => setProfile({ ...profile, address: value })} />
+            </div>
+            <div className="mt-7 border-t border-brand-border pt-6"><h3 className="text-sm font-semibold text-white">Preferencias</h3><div className="mt-4 grid gap-3 sm:grid-cols-2"><Toggle label="Recibir alertas" checked={profile.notificationsEnabled} onChange={(checked) => setProfile({ ...profile, notificationsEnabled: checked })} /><Toggle label="Compartir mi ubicación" checked={profile.locationSharingEnabled} onChange={(checked) => setProfile({ ...profile, locationSharingEnabled: checked })} /></div></div>
+            <button disabled={isSaving} className="mt-7 inline-flex items-center gap-2 rounded-lg bg-accent-green px-4 py-3 text-sm font-semibold text-brand-dark transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50">{isSaving ? "Guardando..." : <><Check size={16} /> Guardar información</>}</button>
+          </form>
+
+          <section className="rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<Users size={20} />} title="Personas a mi cargo" /><p className="mt-4 text-sm leading-6 text-gray-400">Más adelante podrás agregar perfiles de menores y personas que requieren apoyo, con permisos y vínculos seguros.</p><div className="mt-6 rounded-xl border border-dashed border-brand-border bg-brand-dark/40 p-5 text-center"><HeartHandshake className="mx-auto text-gray-500" size={28} /><p className="mt-3 text-sm font-medium text-white">Aún no hay personas vinculadas</p><p className="mt-1 text-xs leading-5 text-gray-500">Esta función quedará disponible cuando se habiliten los perfiles dependientes.</p><button type="button" disabled className="mt-4 inline-flex items-center gap-2 rounded-lg border border-brand-border px-3 py-2 text-xs text-gray-500"><Plus size={14} /> Agregar persona</button></div></section>
+        </div>
+
+        <section className="mt-5 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<Bell size={20} />} title="Contactos de emergencia" /><p className="mt-2 text-xs text-gray-500">Agrega personas que puedan ayudarte si una persona dependiente necesita atención.</p><form onSubmit={addContact} className="mt-5 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]"><input value={contactName} onChange={(event) => setContactName(event.target.value)} placeholder="Nombre" required className="rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><input value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} placeholder="Teléfono" required className="rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><input value={contactRelationship} onChange={(event) => setContactRelationship(event.target.value)} placeholder="Relación" className="rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><button className="inline-flex items-center justify-center gap-2 rounded-lg border border-accent-green/50 px-4 py-3 text-sm font-semibold text-accent-green hover:bg-accent-green/10"><Plus size={16} /> Agregar</button></form><div className="mt-5 grid gap-3 md:grid-cols-2">{contacts.map((contact) => <article key={contact.id} className="flex items-center justify-between rounded-xl border border-brand-border bg-brand-dark/40 p-4"><div><p className="text-sm font-medium text-white">{contact.name}</p><p className="mt-1 text-xs text-gray-500">{contact.relationship || "Contacto de emergencia"} · {contact.phone}</p></div><button type="button" onClick={() => void removeContact(contact.id)} aria-label={`Eliminar a ${contact.name}`} className="rounded-md p-2 text-gray-500 hover:bg-accent-red/10 hover:text-accent-red"><Trash2 size={16} /></button></article>)}</div>{contacts.length === 0 && <p className="mt-5 text-sm text-gray-500">Todavía no has agregado contactos.</p>}</section>
+
+        <section className="mt-5 flex gap-3 rounded-2xl border border-brand-border bg-brand-panel p-5 text-sm text-gray-400"><MapPin className="mt-0.5 shrink-0 text-accent-green" size={18} /><p>Las ubicaciones, rutas y alertas de futuras personas dependientes se mostrarán aquí únicamente con autorización.</p></section>
+      </div>
+    </main>
+  );
+}
+
+function Field({ label, value, onChange, placeholder, type = "text", required = false }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; type?: string; required?: boolean }) {
+  return <label className="block text-sm text-gray-300"><span className="mb-2 block">{label}</span><input required={required} type={type} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="w-full rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-white outline-none placeholder:text-gray-600 focus:border-accent-green" /></label>;
+}
+
+function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-brand-border bg-brand-dark/40 px-3 py-3 text-xs text-gray-300"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="h-4 w-4 accent-accent-green" />{label}</label>;
+}
+
+function PanelHeading({ icon, title }: { icon: React.ReactNode; title: string }) {
+  return <div className="flex items-center gap-3"><span className="text-accent-green">{icon}</span><h2 className="font-display text-2xl text-white">{title}</h2></div>;
+}
