@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { Bell, Check, HeartHandshake, MapPin, Plus, ShieldCheck, Trash2, Users } from "lucide-react";
+import { AlertTriangle, Bell, Check, HeartHandshake, LayoutDashboard, LockKeyhole, LogOut, MapPin, Plus, Settings, ShieldCheck, Trash2, UserRound, Users } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase/client";
 
@@ -40,7 +40,7 @@ const emptyProfile: ProfileForm = {
 };
 
 export default function ResponsibleDashboard() {
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const [profile, setProfile] = useState<ProfileForm>(emptyProfile);
   const [contacts, setContacts] = useState<EmergencyContact[]>([]);
   const [contactName, setContactName] = useState("");
@@ -50,6 +50,15 @@ export default function ResponsibleDashboard() {
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  function goToSection(sectionId: string) {
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function handleSignOut() {
+    await signOut();
+    window.location.assign("/");
+  }
 
   useEffect(() => {
     if (!user?.id) {
@@ -163,10 +172,32 @@ export default function ResponsibleDashboard() {
           <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-400">Gestiona desde aquí la información de las personas que están bajo tu responsabilidad. Tus dependientes no quedarán visibles públicamente.</p>
         </header>
 
+        <nav aria-label="Navegación del responsable" className="sticky top-0 z-10 mt-5 -mx-1 overflow-x-auto border-b border-brand-border bg-brand-dark/95 px-1 py-2 backdrop-blur">
+          <div className="flex min-w-max items-center gap-1">
+            <NavButton icon={<LayoutDashboard size={15} />} label="Resumen" onClick={() => goToSection("summary")} />
+            <NavButton icon={<UserRound size={15} />} label="Mi perfil" onClick={() => goToSection("profile")} />
+            <NavButton icon={<Users size={15} />} label="Personas a mi cargo" onClick={() => goToSection("dependents")} />
+            <NavButton icon={<Bell size={15} />} label="Contactos" onClick={() => goToSection("contacts")} />
+            <NavButton icon={<AlertTriangle size={15} />} label="Alertas" onClick={() => goToSection("alerts")} />
+            <NavButton icon={<LockKeyhole size={15} />} label="Privacidad" onClick={() => goToSection("privacy")} />
+            <NavButton icon={<Settings size={15} />} label="Configuración" onClick={() => goToSection("settings")} />
+            <button type="button" onClick={() => void handleSignOut()} className="ml-2 inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-gray-400 transition hover:bg-accent-red/10 hover:text-accent-red"><LogOut size={15} /> Cerrar sesión</button>
+          </div>
+        </nav>
+
         {(message || error) && <p role={error ? "alert" : "status"} className={`mt-6 rounded-lg border px-4 py-3 text-sm ${error ? "border-accent-red/30 bg-accent-red/10 text-accent-red" : "border-accent-green/30 bg-accent-green/10 text-accent-green"}`}>{error ?? message}</p>}
 
+        <section id="summary" className="mt-7 scroll-mt-20">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <SummaryCard label="Personas vinculadas" value="0" detail="Próximamente" icon={<Users size={18} />} />
+            <SummaryCard label="Contactos de emergencia" value={String(contacts.length)} detail="Contactos activos" icon={<Bell size={18} />} />
+            <SummaryCard label="Estado de la cuenta" value="Activa" detail="Perfil responsable" icon={<ShieldCheck size={18} />} />
+            <SummaryCard label="Alertas nuevas" value="0" detail="Sin alertas" icon={<AlertTriangle size={18} />} />
+          </div>
+        </section>
+
         <div className="mt-8 grid gap-5 lg:grid-cols-[1.25fr_0.75fr]">
-          <form onSubmit={saveProfile} className="rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8">
+          <form id="profile" onSubmit={saveProfile} className="scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8">
             <div className="flex items-start gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-green/10 text-accent-green"><ShieldCheck size={20} /></span><div><h2 className="font-display text-2xl text-white">Tu información</h2><p className="mt-1 text-xs text-gray-500">Estos datos solo se usan para gestionar tu cuenta responsable.</p></div></div>
             <div className="mt-7 grid gap-4 sm:grid-cols-2">
               <Field label="Nombre completo" value={profile.fullName} onChange={(value) => setProfile({ ...profile, fullName: value })} required />
@@ -180,10 +211,17 @@ export default function ResponsibleDashboard() {
             <button disabled={isSaving} className="mt-7 inline-flex items-center gap-2 rounded-lg bg-accent-green px-4 py-3 text-sm font-semibold text-brand-dark transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50">{isSaving ? "Guardando..." : <><Check size={16} /> Guardar información</>}</button>
           </form>
 
-          <section className="rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<Users size={20} />} title="Personas a mi cargo" /><p className="mt-4 text-sm leading-6 text-gray-400">Más adelante podrás agregar perfiles de menores y personas que requieren apoyo, con permisos y vínculos seguros.</p><div className="mt-6 rounded-xl border border-dashed border-brand-border bg-brand-dark/40 p-5 text-center"><HeartHandshake className="mx-auto text-gray-500" size={28} /><p className="mt-3 text-sm font-medium text-white">Aún no hay personas vinculadas</p><p className="mt-1 text-xs leading-5 text-gray-500">Esta función quedará disponible cuando se habiliten los perfiles dependientes.</p><button type="button" disabled className="mt-4 inline-flex items-center gap-2 rounded-lg border border-brand-border px-3 py-2 text-xs text-gray-500"><Plus size={14} /> Agregar persona</button></div></section>
+          <section id="dependents" className="scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<Users size={20} />} title="Personas a mi cargo" /><p className="mt-4 text-sm leading-6 text-gray-400">Más adelante podrás agregar perfiles de menores y personas que requieren apoyo, con permisos y vínculos seguros.</p><div className="mt-6 rounded-xl border border-dashed border-brand-border bg-brand-dark/40 p-5 text-center"><HeartHandshake className="mx-auto text-gray-500" size={28} /><p className="mt-3 text-sm font-medium text-white">Aún no hay personas vinculadas</p><p className="mt-1 text-xs leading-5 text-gray-500">Esta función quedará disponible cuando se habiliten los perfiles dependientes.</p><button type="button" disabled className="mt-4 inline-flex items-center gap-2 rounded-lg border border-brand-border px-3 py-2 text-xs text-gray-500"><Plus size={14} /> Próximamente</button></div></section>
         </div>
 
-        <section className="mt-5 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<Bell size={20} />} title="Contactos de emergencia" /><p className="mt-2 text-xs text-gray-500">Agrega personas que puedan ayudarte si una persona dependiente necesita atención.</p><form onSubmit={addContact} className="mt-5 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]"><input value={contactName} onChange={(event) => setContactName(event.target.value)} placeholder="Nombre" required className="rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><input value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} placeholder="Teléfono" required className="rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><input value={contactRelationship} onChange={(event) => setContactRelationship(event.target.value)} placeholder="Relación" className="rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><button className="inline-flex items-center justify-center gap-2 rounded-lg border border-accent-green/50 px-4 py-3 text-sm font-semibold text-accent-green hover:bg-accent-green/10"><Plus size={16} /> Agregar</button></form><div className="mt-5 grid gap-3 md:grid-cols-2">{contacts.map((contact) => <article key={contact.id} className="flex items-center justify-between rounded-xl border border-brand-border bg-brand-dark/40 p-4"><div><p className="text-sm font-medium text-white">{contact.name}</p><p className="mt-1 text-xs text-gray-500">{contact.relationship || "Contacto de emergencia"} · {contact.phone}</p></div><button type="button" onClick={() => void removeContact(contact.id)} aria-label={`Eliminar a ${contact.name}`} className="rounded-md p-2 text-gray-500 hover:bg-accent-red/10 hover:text-accent-red"><Trash2 size={16} /></button></article>)}</div>{contacts.length === 0 && <p className="mt-5 text-sm text-gray-500">Todavía no has agregado contactos.</p>}</section>
+        <section id="contacts" className="mt-5 scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<Bell size={20} />} title="Contactos de emergencia" /><p className="mt-2 text-xs text-gray-500">Agrega personas que puedan ayudarte si una persona dependiente necesita atención.</p><form onSubmit={addContact} className="mt-5 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]"><input value={contactName} onChange={(event) => setContactName(event.target.value)} placeholder="Nombre" required className="rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><input value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} placeholder="Teléfono" required className="rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><input value={contactRelationship} onChange={(event) => setContactRelationship(event.target.value)} placeholder="Relación" className="rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><button className="inline-flex items-center justify-center gap-2 rounded-lg border border-accent-green/50 px-4 py-3 text-sm font-semibold text-accent-green hover:bg-accent-green/10"><Plus size={16} /> Agregar</button></form><div className="mt-5 grid gap-3 md:grid-cols-2">{contacts.map((contact) => <article key={contact.id} className="flex items-center justify-between rounded-xl border border-brand-border bg-brand-dark/40 p-4"><div><p className="text-sm font-medium text-white">{contact.name}</p><p className="mt-1 text-xs text-gray-500">{contact.relationship || "Contacto de emergencia"} · {contact.phone}</p></div><button type="button" onClick={() => void removeContact(contact.id)} aria-label={`Eliminar a ${contact.name}`} className="rounded-md p-2 text-gray-500 hover:bg-accent-red/10 hover:text-accent-red"><Trash2 size={16} /></button></article>)}</div>{contacts.length === 0 && <p className="mt-5 text-sm text-gray-500">Todavía no has agregado contactos.</p>}</section>
+
+        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+          <section id="alerts" className="scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<AlertTriangle size={20} />} title="Alertas" /><div className="mt-5 rounded-xl border border-dashed border-brand-border bg-brand-dark/40 p-5"><p className="text-sm font-medium text-white">No tienes alertas nuevas</p><p className="mt-1 text-xs leading-5 text-gray-500">Aquí aparecerán alertas de seguridad, solicitudes de ayuda y cambios importantes en tus permisos.</p></div></section>
+          <section id="privacy" className="scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<LockKeyhole size={20} />} title="Privacidad y permisos" /><p className="mt-3 text-xs leading-5 text-gray-500">Puedes cambiar estos permisos en cualquier momento. La información de las personas dependientes no será pública.</p><div className="mt-5 space-y-3"><PermissionRow label="Compartir ubicación" detail="Solo se activará cuando exista autorización." /><PermissionRow label="Acceso de otro responsable" detail="Próximamente podrás administrar responsables autorizados." /><PermissionRow label="Información sensible" detail="Se mostrará únicamente cuando sea estrictamente necesario." /></div></section>
+        </div>
+
+        <section id="settings" className="mt-5 scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<Settings size={20} />} title="Configuración" /><p className="mt-3 text-sm leading-6 text-gray-400">Tu correo de acceso es <span className="text-white">{user?.email ?? "no disponible"}</span>. Las opciones avanzadas estarán disponibles cuando se habiliten los perfiles dependientes.</p><button type="button" onClick={() => void handleSignOut()} className="mt-5 inline-flex items-center gap-2 rounded-lg border border-accent-red/30 px-4 py-3 text-sm text-accent-red transition hover:bg-accent-red/10"><LogOut size={16} /> Cerrar sesión</button></section>
 
         <section className="mt-5 flex gap-3 rounded-2xl border border-brand-border bg-brand-panel p-5 text-sm text-gray-400"><MapPin className="mt-0.5 shrink-0 text-accent-green" size={18} /><p>Las ubicaciones, rutas y alertas de futuras personas dependientes se mostrarán aquí únicamente con autorización.</p></section>
       </div>
@@ -201,4 +239,16 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
 
 function PanelHeading({ icon, title }: { icon: React.ReactNode; title: string }) {
   return <div className="flex items-center gap-3"><span className="text-accent-green">{icon}</span><h2 className="font-display text-2xl text-white">{title}</h2></div>;
+}
+
+function NavButton({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
+  return <button type="button" onClick={onClick} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-gray-400 transition hover:bg-brand-panel hover:text-white">{icon}{label}</button>;
+}
+
+function SummaryCard({ label, value, detail, icon }: { label: string; value: string; detail: string; icon: React.ReactNode }) {
+  return <article className="rounded-xl border border-brand-border bg-brand-panel p-4"><span className="text-accent-green">{icon}</span><p className="mt-3 text-xs text-gray-500">{label}</p><p className="mt-1 text-xl font-semibold text-white">{value}</p><p className="mt-1 text-[11px] text-gray-600">{detail}</p></article>;
+}
+
+function PermissionRow({ label, detail }: { label: string; detail: string }) {
+  return <div className="flex gap-3 rounded-lg border border-brand-border bg-brand-dark/40 p-3"><ShieldCheck className="mt-0.5 shrink-0 text-accent-green" size={16} /><div><p className="text-xs font-medium text-white">{label}</p><p className="mt-1 text-[11px] leading-4 text-gray-500">{detail}</p></div></div>;
 }
