@@ -5,6 +5,7 @@ import { AlertTriangle, Bell, Check, HeartHandshake, LayoutDashboard, LockKeyhol
 import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase/client";
+import { POI_DATA } from "@/data/poi";
 
 type ProfileForm = {
   fullName: string;
@@ -27,6 +28,31 @@ type EmergencyContact = {
   priority: number;
 };
 
+type DependentLink = {
+  id: string;
+  dependentId: string;
+  relationship: string;
+  status: "PENDING" | "ACTIVE" | "PAUSED" | "REVOKED";
+};
+
+type LocationShare = {
+  id: string;
+  dependentId: string;
+  isEnabled: boolean;
+  latitude: number | null;
+  longitude: number | null;
+  lastUpdatedAt: string | null;
+};
+
+type GuardianDestination = {
+  id: string;
+  dependentId: string;
+  destinationName: string;
+  status: string;
+  message: string | null;
+  sentAt: string;
+};
+
 const emptyProfile: ProfileForm = {
   fullName: "",
   preferredName: "",
@@ -44,6 +70,13 @@ export default function ResponsibleDashboard() {
   const { user, signOut } = useAuth();
   const [profile, setProfile] = useState<ProfileForm>(emptyProfile);
   const [contacts, setContacts] = useState<EmergencyContact[]>([]);
+  const [dependents, setDependents] = useState<DependentLink[]>([]);
+  const [locations, setLocations] = useState<LocationShare[]>([]);
+  const [destinations, setDestinations] = useState<GuardianDestination[]>([]);
+  const [selectedDependentId, setSelectedDependentId] = useState("");
+  const [selectedPoiId, setSelectedPoiId] = useState("");
+  const [destinationMessage, setDestinationMessage] = useState("");
+  const [isSendingDestination, setIsSendingDestination] = useState(false);
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [contactRelationship, setContactRelationship] = useState("");
@@ -72,9 +105,12 @@ export default function ResponsibleDashboard() {
 
     async function loadDashboard() {
       const supabase = createClient();
-      const [{ data: parentProfile }, { data: emergencyContacts, error: contactsError }] = await Promise.all([
+      const [{ data: parentProfile }, { data: emergencyContacts, error: contactsError }, { data: relationshipRows }, { data: locationRows }, { data: destinationRows }] = await Promise.all([
         supabase.from("parent_profiles").select("full_name, preferred_name, phone, relationship, city, address, emergency_contact_name, emergency_contact_phone, notification_preferences, privacy_preferences").eq("user_id", userId).maybeSingle(),
         supabase.from("emergency_contacts").select("id, name, phone, relationship, priority").eq("responsible_id", userId).order("priority", { ascending: true }),
+        supabase.from("guardian_relationships").select("id, dependent_id, relationship, status").eq("responsible_id", userId).order("created_at", { ascending: false }),
+        supabase.from("location_shares").select("id, dependent_id, is_enabled, last_latitude, last_longitude, last_updated_at").eq("responsible_id", userId),
+        supabase.from("guardian_destinations").select("id, dependent_id, destination_name, status, message, sent_at").eq("responsible_id", userId).order("sent_at", { ascending: false }).limit(10),
       ]);
 
       if (parentProfile) {
@@ -97,6 +133,9 @@ export default function ResponsibleDashboard() {
       }
 
       if (!contactsError) setContacts((emergencyContacts ?? []) as EmergencyContact[]);
+      setDependents((relationshipRows ?? []).map((row) => ({ id: row.id, dependentId: row.dependent_id, relationship: row.relationship, status: row.status })) as DependentLink[]);
+      setLocations((locationRows ?? []).map((row) => ({ id: row.id, dependentId: row.dependent_id, isEnabled: row.is_enabled, latitude: row.last_latitude, longitude: row.last_longitude, lastUpdatedAt: row.last_updated_at })) as LocationShare[]);
+      setDestinations((destinationRows ?? []).map((row) => ({ id: row.id, dependentId: row.dependent_id, destinationName: row.destination_name, status: row.status, message: row.message, sentAt: row.sent_at })) as GuardianDestination[]);
       setIsLoading(false);
     }
 
@@ -182,6 +221,35 @@ export default function ResponsibleDashboard() {
     setContacts((current) => current.filter((contact) => contact.id !== id));
   }
 
+  async function sendDestination(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user?.id || !selectedDependentId || !selectedPoiId) return;
+    const poi = POI_DATA.find((item) => String(item.id) === selectedPoiId);
+    if (!poi) return;
+    setIsSendingDestination(true);
+    setError(null);
+    const supabase = createClient();
+    const { data, error: destinationError } = await supabase.from("guardian_destinations").insert({
+      responsible_id: user.id,
+      dependent_id: selectedDependentId,
+      poi_id: poi.id,
+      destination_name: poi.name,
+      latitude: poi.lat,
+      longitude: poi.lng,
+      message: destinationMessage.trim() || null,
+    }).select("id, dependent_id, destination_name, status, message, sent_at").single();
+    setIsSendingDestination(false);
+    if (destinationError) {
+      setError("No se pudo enviar el destino. Verifica la relación y los permisos.");
+      return;
+    }
+    const createdDestination: GuardianDestination = { id: data.id, dependentId: data.dependent_id, destinationName: data.destination_name, status: data.status, message: data.message, sentAt: data.sent_at };
+    setDestinations((current) => [createdDestination, ...current]);
+    setSelectedPoiId("");
+    setDestinationMessage("");
+    setMessage("El destino se envió correctamente.");
+  }
+
   if (isLoading) return <main className="flex min-h-dvh items-center justify-center bg-brand-dark text-sm text-gray-400">Cargando tu perfil...</main>;
 
   return (
@@ -198,6 +266,8 @@ export default function ResponsibleDashboard() {
             <NavButton icon={<LayoutDashboard size={15} />} label="Resumen" onClick={() => goToSection("summary")} />
             <NavButton icon={<UserRound size={15} />} label="Mi perfil" onClick={() => goToSection("profile")} />
             <NavButton icon={<Users size={15} />} label="Personas a mi cargo" onClick={() => goToSection("dependents")} />
+            <NavButton icon={<MapPin size={15} />} label="Ubicaciones" onClick={() => goToSection("locations")} />
+            <NavButton icon={<MapPin size={15} />} label="Indicar destino" onClick={() => goToSection("destinations")} />
             <NavButton icon={<Bell size={15} />} label="Contactos" onClick={() => goToSection("contacts")} />
             <NavButton icon={<AlertTriangle size={15} />} label="Alertas" onClick={() => goToSection("alerts")} />
             <NavButton icon={<LockKeyhole size={15} />} label="Privacidad" onClick={() => goToSection("privacy")} />
@@ -211,7 +281,7 @@ export default function ResponsibleDashboard() {
 
         <section id="summary" className="mt-7 scroll-mt-20">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <SummaryCard label="Personas vinculadas" value="0" detail="Próximamente" icon={<Users size={18} />} />
+            <SummaryCard label="Personas vinculadas" value={String(dependents.length)} detail={dependents.length ? "Relaciones registradas" : "Próximamente"} icon={<Users size={18} />} />
             <SummaryCard label="Contactos de emergencia" value={String(contacts.length)} detail="Contactos activos" icon={<Bell size={18} />} />
             <SummaryCard label="Estado de la cuenta" value="Activa" detail="Perfil responsable" icon={<ShieldCheck size={18} />} />
             <SummaryCard label="Alertas nuevas" value="0" detail="Sin alertas" icon={<AlertTriangle size={18} />} />
@@ -233,10 +303,15 @@ export default function ResponsibleDashboard() {
             <button disabled={isSaving} className="mt-7 inline-flex items-center gap-2 rounded-lg bg-accent-green px-4 py-3 text-sm font-semibold text-brand-dark transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50">{isSaving ? "Guardando..." : <><Check size={16} /> Guardar información</>}</button>
           </form>
 
-          <section id="dependents" className="scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<Users size={20} />} title="Personas a mi cargo" /><p className="mt-4 text-sm leading-6 text-gray-400">Más adelante podrás agregar perfiles de menores y personas que requieren apoyo, con permisos y vínculos seguros.</p><div className="mt-6 rounded-xl border border-dashed border-brand-border bg-brand-dark/40 p-5 text-center"><HeartHandshake className="mx-auto text-gray-500" size={28} /><p className="mt-3 text-sm font-medium text-white">Aún no hay personas vinculadas</p><p className="mt-1 text-xs leading-5 text-gray-500">Esta función quedará disponible cuando se habiliten los perfiles dependientes.</p><button type="button" disabled className="mt-4 inline-flex items-center gap-2 rounded-lg border border-brand-border px-3 py-2 text-xs text-gray-500"><Plus size={14} /> Próximamente</button></div></section>
+          <section id="dependents" className="scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<Users size={20} />} title="Personas a mi cargo" /><p className="mt-4 text-sm leading-6 text-gray-400">Las relaciones y permisos se muestran solo a responsables autorizados.</p>{dependents.length ? <div className="mt-6 space-y-3">{dependents.map((dependent) => <article key={dependent.id} className="rounded-xl border border-brand-border bg-brand-dark/40 p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-medium text-white">Persona dependiente</p><p className="mt-1 text-xs text-gray-500">{dependent.relationship} · {dependent.status}</p></div><span className="rounded-full border border-accent-green/30 px-2 py-1 text-[10px] text-accent-green">Vinculada</span></div></article>)}</div> : <div className="mt-6 rounded-xl border border-dashed border-brand-border bg-brand-dark/40 p-5 text-center"><HeartHandshake className="mx-auto text-gray-500" size={28} /><p className="mt-3 text-sm font-medium text-white">Aún no hay personas vinculadas</p><p className="mt-1 text-xs leading-5 text-gray-500">Próximamente podrás agregar perfiles de menores y personas que requieren apoyo.</p><button type="button" disabled className="mt-4 inline-flex items-center gap-2 rounded-lg border border-brand-border px-3 py-2 text-xs text-gray-500"><Plus size={14} /> Próximamente</button></div>}</section>
         </div>
 
         <section id="contacts" className="mt-5 scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<Bell size={20} />} title="Contactos de emergencia" /><p className="mt-2 text-xs text-gray-500">Agrega personas que puedan ayudarte si una persona dependiente necesita atención.</p><form onSubmit={addContact} className="mt-5 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto_auto]"><input value={contactName} onChange={(event) => setContactName(event.target.value)} placeholder="Nombre" required className="rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><input value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} placeholder="Teléfono" required className="rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><input value={contactRelationship} onChange={(event) => setContactRelationship(event.target.value)} placeholder="Relación" className="rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><button className="inline-flex items-center justify-center gap-2 rounded-lg border border-accent-green/50 px-4 py-3 text-sm font-semibold text-accent-green hover:bg-accent-green/10"><Plus size={16} /> {editingContactId ? "Guardar" : "Agregar"}</button>{editingContactId && <button type="button" onClick={cancelEditingContact} className="inline-flex items-center justify-center gap-2 rounded-lg border border-brand-border px-4 py-3 text-sm text-gray-400 hover:text-white"><X size={16} /> Cancelar</button>}</form><div className="mt-5 grid gap-3 md:grid-cols-2">{contacts.map((contact) => <article key={contact.id} className="flex items-center justify-between rounded-xl border border-brand-border bg-brand-dark/40 p-4"><div><p className="text-sm font-medium text-white">{contact.name}</p><p className="mt-1 text-xs text-gray-500">{contact.relationship || "Contacto de emergencia"} · {contact.phone}</p></div><div className="flex items-center gap-1"><button type="button" onClick={() => startEditingContact(contact)} aria-label={`Editar a ${contact.name}`} className="rounded-md p-2 text-gray-500 hover:bg-brand-card hover:text-white"><Pencil size={16} /></button><button type="button" onClick={() => void removeContact(contact.id)} aria-label={`Eliminar a ${contact.name}`} className="rounded-md p-2 text-gray-500 hover:bg-accent-red/10 hover:text-accent-red"><Trash2 size={16} /></button></div></article>)}</div>{contacts.length === 0 && <p className="mt-5 text-sm text-gray-500">Todavía no has agregado contactos.</p>}</section>
+
+        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+          <section id="locations" className="scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<MapPin size={20} />} title="Ubicaciones de personas a mi cargo" /><p className="mt-3 text-xs leading-5 text-gray-500">La ubicación solo se comparte con responsables autorizados y siempre muestra su última actualización.</p>{locations.length ? <div className="mt-5 space-y-3">{locations.map((location) => <article key={location.id} className="rounded-xl border border-brand-border bg-brand-dark/40 p-4"><div className="flex items-center justify-between"><p className="text-sm font-medium text-white">Persona dependiente</p><span className={location.isEnabled ? "text-accent-green" : "text-gray-500"}>{location.isEnabled ? "Compartiendo" : "Pausada"}</span></div><p className="mt-2 text-xs text-gray-500">{location.lastUpdatedAt ? `Última actualización: ${new Date(location.lastUpdatedAt).toLocaleString("es-MX")}` : "No hay ubicación disponible"}</p></article>)}</div> : <div className="mt-5 rounded-xl border border-dashed border-brand-border bg-brand-dark/40 p-5"><p className="text-sm font-medium text-white">No hay ubicaciones disponibles</p><p className="mt-1 text-xs leading-5 text-gray-500">Cuando vincules una persona y autorice compartir su ubicación, aparecerá aquí.</p></div>}</section>
+          <section id="destinations" className="scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<MapPin size={20} />} title="Indicar destino" /><p className="mt-3 text-xs leading-5 text-gray-500">Selecciona una persona vinculada y un punto seguro. La persona recibirá la instrucción y podrá consultar su ruta.</p><form onSubmit={sendDestination} className="mt-5 space-y-3"><select value={selectedDependentId} onChange={(event) => setSelectedDependentId(event.target.value)} disabled={!dependents.length} className="w-full rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none"><option value="">{dependents.length ? "Selecciona una persona" : "No hay personas vinculadas"}</option>{dependents.filter((dependent) => dependent.status === "ACTIVE").map((dependent) => <option key={dependent.dependentId} value={dependent.dependentId}>Persona dependiente · {dependent.relationship}</option>)}</select><select value={selectedPoiId} onChange={(event) => setSelectedPoiId(event.target.value)} disabled={!dependents.length} className="w-full rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none"><option value="">Selecciona un destino seguro</option>{POI_DATA.map((poi) => <option key={poi.id} value={poi.id}>{poi.name}</option>)}</select><textarea value={destinationMessage} onChange={(event) => setDestinationMessage(event.target.value)} disabled={!dependents.length} placeholder="Mensaje opcional" rows={2} className="w-full resize-none rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600" /><button disabled={!dependents.length || !selectedDependentId || !selectedPoiId || isSendingDestination} className="inline-flex items-center gap-2 rounded-lg bg-accent-green px-4 py-3 text-sm font-semibold text-brand-dark disabled:cursor-not-allowed disabled:opacity-40"><MapPin size={16} /> {isSendingDestination ? "Enviando..." : "Enviar destino"}</button></form>{destinations.length > 0 && <div className="mt-5 border-t border-brand-border pt-4"><p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Instrucciones recientes</p><div className="mt-3 space-y-2">{destinations.slice(0, 3).map((destination) => <p key={destination.id} className="text-xs text-gray-400">{destination.destinationName} · {destination.status}</p>)}</div></div>}</section>
+        </div>
 
         <div className="mt-5 grid gap-5 lg:grid-cols-2">
           <section id="alerts" className="scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8"><PanelHeading icon={<AlertTriangle size={20} />} title="Alertas" /><div className="mt-5 rounded-xl border border-dashed border-brand-border bg-brand-dark/40 p-5"><p className="text-sm font-medium text-white">No tienes alertas nuevas</p><p className="mt-1 text-xs leading-5 text-gray-500">Aquí aparecerán alertas de seguridad, solicitudes de ayuda y cambios importantes en tus permisos.</p></div></section>

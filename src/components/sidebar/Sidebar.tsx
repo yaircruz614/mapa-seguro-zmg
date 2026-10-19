@@ -10,7 +10,7 @@ import RoutePlanner from "@/components/filters/RoutePlanner";
 import StatsGrid from "@/components/stats/StatsGrid";
 import SectionTitle from "@/components/ui/SectionTitle";
 import LiveDot from "@/components/ui/LiveDot";
-import { LogOut, X } from "lucide-react";
+import { LayoutDashboard, LogOut, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import Link from "next/link";
 import { UserRole } from "@/types";
@@ -87,6 +87,19 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             className="flex w-full items-center justify-center rounded-lg border border-accent-green/40 bg-accent-green/10 px-3 py-2 text-sm font-semibold text-accent-green transition hover:bg-accent-green/20"
           >
             Regresar al panel de control
+          </Link>
+        </div>
+      )}
+
+      {(role === UserRole.PARENT || role === UserRole.TUTOR) && (
+        <div className="px-5 pb-5 pt-2">
+          <Link
+            href="/parent/manage"
+            onClick={onClose}
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-accent-green/40 bg-accent-green/10 px-3 py-2 text-sm font-semibold text-accent-green transition hover:bg-accent-green/20"
+          >
+            <LayoutDashboard size={16} />
+            Consola del responsable
           </Link>
         </div>
       )}
