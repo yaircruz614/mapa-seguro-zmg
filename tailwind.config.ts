@@ -17,8 +17,8 @@ const config: Config = {
         },
         accent: {
           green: "#39745F",
-          yellow: "#8A681F",
-          red: "#A44A4A",
+          yellow: "#A65F16",
+          red: "#8F2D3A",
           purple: "#2F6673",
           blue: "#356B82",
           pink: "#6F9B8B",
