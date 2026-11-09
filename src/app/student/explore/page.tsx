@@ -1,8 +1,7 @@
 "use client";
 
-import RoleLanding from "@/components/auth/RoleLanding";
-import { UserRole } from "@/types";
+import StudentProfileDashboard from "@/components/student/StudentProfileDashboard";
 
 export default function StudentExplorePage() {
-  return <RoleLanding role={UserRole.STUDENT} />;
+  return <StudentProfileDashboard />;
 }

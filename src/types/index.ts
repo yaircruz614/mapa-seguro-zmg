@@ -37,6 +37,18 @@ export interface TutorProfile {
 }
 
 export interface StudentProfile {
+  fullName?: string | null;
+  preferredName?: string | null;
+  birthDate?: string | null;
+  city?: string | null;
+  contactPhone?: string | null;
+  bloodType?: string | null;
+  allergies?: string | null;
+  medications?: string | null;
+  medicalConditions?: string | null;
+  supportNeeds?: string | null;
+  emergencyNotes?: string | null;
+  profileStatus?: "INCOMPLETE" | "PENDING" | "ACTIVE";
   educationLevel: string | null;
   goals: string | null;
   parentId: string | null;

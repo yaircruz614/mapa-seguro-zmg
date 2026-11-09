@@ -2,6 +2,7 @@
 
 import { useAuth } from "@/contexts/AuthContext";
 import { UserRole } from "@/types";
+import StudentProfileDashboard from "@/components/student/StudentProfileDashboard";
 
 const copy: Record<UserRole, { title: string; detail: string }> = {
   [UserRole.ADMIN]: { title: "Centro de comando", detail: "Administra usuarios, perfiles y operaciones de la plataforma." },
@@ -13,5 +14,6 @@ const copy: Record<UserRole, { title: string; detail: string }> = {
 
 export default function RoleLanding({ role }: { role: UserRole }) {
   const { signOut } = useAuth();
+  if (role === UserRole.STUDENT) return <StudentProfileDashboard />;
   return <main className="flex min-h-dvh items-center justify-center bg-brand-dark px-5 text-gray-200"><section className="w-full max-w-xl rounded-2xl border border-brand-border bg-brand-panel p-8 shadow-2xl sm:p-12"><p className="font-display text-xl font-bold text-white">Mapa seguro ZMG</p><p className="mt-10 font-mono text-xs uppercase tracking-[0.22em] text-accent-green">{role}</p><h1 className="mt-3 font-display text-4xl text-white">{copy[role].title}</h1><p className="mt-4 text-sm leading-6 text-gray-400">{copy[role].detail}</p><button onClick={() => void signOut()} className="mt-8 rounded-lg border border-brand-border px-4 py-3 text-sm text-gray-300 transition hover:border-white hover:text-white">Cerrar sesión</button></section></main>;
 }
