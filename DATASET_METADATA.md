@@ -142,17 +142,36 @@ Donde cada indicador $I$ se normaliza en el rango $[0, 1]$.
 2. **Geocodificación**: Coordenadas WGS84 con precisión de ±100m para la mayoría de puntos
 3. **Clasificación de nivel**: Asignación de `safe`/`caution`/`critical` según el entorno de la zona donde se ubica el POI
 4. **Validación**: Verificación contra mapas públicos y directorios institucionales
-5. **Polígonos**: Aproximaciones rectangulares que cubren colonias/sectores reconocidos
+5. **Polígonos históricos**: Aproximaciones rectangulares que cubren colonias/sectores reconocidos
+6. **Superficie provisional**: Interpolación IDW visual entre los centros de las zonas con índice `R` documentado, limitada a la extensión de esos datos. Esta capa es derivada y no representa mediciones oficiales.
 
-### 5.3 Limitaciones
+### 5.3 Integración provisional de fuentes
+
+Las fuentes investigadas están registradas en `src/data/security-sources.ts`. Se incorporaron enlaces para incidencia delictiva (SESNSP e IIEG/Fiscalía), unidades territoriales (INEGI), actividad urbana (DENUE), territorio metropolitano (IMEPLAN), percepción (ENSU), movilidad (SITEUR) y alumbrado público municipal.
+
+La aplicación no descarga automáticamente esas fuentes ni las presenta como si ya estuvieran integradas. Hasta que exista un archivo verificable con eventos georreferenciados, las manchas se calculan únicamente a partir de los índices `R` existentes en el dataset de prototipo.
+
+### 5.4 Clasificación de datos de la visualización
+
+| Estado | Significado |
+|---|---|
+| `observado` | Registro publicado directamente por una fuente |
+| `agregado` | Datos agrupados por unidad territorial |
+| `derivado` | Resultado calculado a partir de datos existentes |
+| `datos_insuficientes` | No hay cobertura suficiente para calcular una intensidad confiable |
+
+La superficie visible actual es `derivada`, tiene resolución visual de 42 × 34 celdas y utiliza una interpolación IDW con hasta ocho zonas vecinas. No debe interpretarse como una medición de delitos, iluminación o patrullaje.
+
+### 5.5 Limitaciones
 
 - Las coordenadas son **aproximadas** (±50-200m) y no sustituyen georreferenciación oficial
-- Los polígonos actuales son **rectángulos simplificados**, no límites catastrales reales. La sustitución por manchas dinámicas está pendiente.
+- Los polígonos históricos son **rectángulos simplificados**, no límites catastrales reales. Ya no se muestran como relleno principal; se conservan como referencia interactiva.
 - El modelo de riesgo usa valores **estimados cualitativamente** a partir de datos públicos — no son cálculos estadísticos formales
 - Los datos representan un **snapshot estático** y no se actualizan en tiempo real
 - Municipios periféricos (Juanacatlán, Ixtlahuacán, Zapotlanejo) tienen **cobertura mínima**
 - La visualización de manchas usa los valores `R` documentados en `src/data/zone-risk-scores.ts` como una **aproximación visual de prototipo**. No representa una medición oficial ni una interpolación estadística real; debe sustituirse cuando existan datos georreferenciados validados.
 - Las fuentes investigadas y su estado de integración se registran en `src/data/security-sources.ts`. Las fuentes oficiales de incidencia, territorio, percepción y movilidad están enlazadas; el alumbrado metropolitano homogéneo y los eventos georreferenciados siguen pendientes.
+- No existe todavía una frecuencia pública, homogénea y georreferenciada de patrullaje para los nueve municipios; por tanto, ese indicador no se inventa ni se incorpora al índice.
 
 ---
 
@@ -173,6 +192,7 @@ Donde cada indicador $I$ se normaliza en el rango $[0, 1]$.
 | 2.0 | junio 2025 | Expansión masiva — 264 POI, 56 zonas, 4 nuevos tipos, modelo de riesgo |
 | 2.1 | marzo 2026 | Actualización EDUNEX, integración y ajuste de dataset UNE (12 planteles, incluido Zapopan Centro) |
 | 2.2 | septiembre 2026 | Actualización documental: nombre visible Mapa Seguro ZMG y separación entre datos de prototipo y fuentes pendientes de validación |
+| 2.3 | noviembre 2026 | Superficie provisional interpolada sin rectángulos visibles, registro ampliado de fuentes y clasificación de datos derivados |
 
 ---
 

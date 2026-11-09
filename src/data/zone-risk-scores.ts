@@ -58,3 +58,31 @@ export const ZONE_RISK_SCORES: Record<string, number> = {
   Juanacatlán: 0.38,
   "Ixtlahuacán de los Membrillos": 0.42,
 };
+
+function normalizeZoneName(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+export function getZoneRiskScore(name: string): number | undefined {
+  const normalizedName = normalizeZoneName(name);
+  const entries = Object.entries(ZONE_RISK_SCORES);
+  const exactEntry = entries.find(
+    ([key]) => normalizeZoneName(key) === normalizedName
+  );
+  if (exactEntry) return exactEntry[1];
+
+  return entries
+    .filter(([key]) => {
+      const normalizedKey = normalizeZoneName(key);
+      return (
+        normalizedName.includes(normalizedKey) ||
+        normalizedKey.includes(normalizedName)
+      );
+    })
+    .sort(([first], [second]) => second.length - first.length)[0]?.[1];
+}

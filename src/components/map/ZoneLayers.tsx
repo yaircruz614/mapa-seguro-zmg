@@ -7,12 +7,10 @@
 import { GeoJSON } from "react-leaflet";
 import { useMapState } from "@/contexts/MapContext";
 import { ZONES_GEOJSON } from "@/data/zones.geojson";
-import { ZONE_RISK_SCORES } from "@/data/zone-risk-scores";
+import { getZoneRiskScore } from "@/data/zone-risk-scores";
 import RiskHeatmapLayer from "./RiskHeatmapLayer";
 import {
   LEVEL_LABELS,
-  ZONE_FILL_STYLES,
-  ZONE_HALO_STYLES,
   ZONE_STYLES,
 } from "@/constants/map";
 import type { ZoneProperties } from "@/types";
@@ -30,28 +28,19 @@ export default function ZoneLayers() {
     features: visibleFeatures,
   };
 
-  const layerProps = (feature: GeoJSON.Feature | undefined) =>
-    feature?.properties as ZoneProperties;
-
   return (
     <>
       <RiskHeatmapLayer />
       <GeoJSON
-        key={`zone-halo-${JSON.stringify(zones)}`}
-        data={filteredGeoJSON as GeoJSON.FeatureCollection}
-        interactive={false}
-        style={(feature) => ZONE_HALO_STYLES[layerProps(feature).level]}
-      />
-      <GeoJSON
-        key={`zone-fill-${JSON.stringify(zones)}`}
-        data={filteredGeoJSON as GeoJSON.FeatureCollection}
-        interactive={false}
-        style={(feature) => ZONE_FILL_STYLES[layerProps(feature).level]}
-      />
-      <GeoJSON
         key={`zone-boundary-${JSON.stringify(zones)}`}
         data={filteredGeoJSON as GeoJSON.FeatureCollection}
-        style={(feature) => ZONE_STYLES[layerProps(feature).level]}
+        style={() => ({
+          color: "transparent",
+          fillColor: "transparent",
+          fillOpacity: 0,
+          opacity: 0,
+          weight: 0,
+        })}
         onEachFeature={(feature, layer) => {
           const props = feature.properties as ZoneProperties;
           layer.bindPopup(
@@ -61,7 +50,10 @@ export default function ZoneLayers() {
                 ${LEVEL_LABELS[props.level]}
               </div>
               <div style="font-size:11px;color:#66757B;margin-bottom:6px">
-                Índice de prototipo: ${ZONE_RISK_SCORES[props.name]?.toFixed(2) ?? "No disponible"} (estimado)
+                Índice de prototipo: ${getZoneRiskScore(props.name)?.toFixed(2) ?? "No disponible"} (estimado)
+              </div>
+              <div style="font-size:11px;color:#66757B;margin-bottom:6px">
+                Representación: superficie interpolada a partir de zonas con datos.
               </div>
               ${props.rationale ? `<div style="font-size:12px;color:#54656B;line-height:1.4;border-top:1px solid #D5E0E3;padding-top:6px">${props.rationale}</div>` : ""}
             </div>`
