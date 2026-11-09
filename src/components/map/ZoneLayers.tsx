@@ -7,7 +7,12 @@
 import { GeoJSON } from "react-leaflet";
 import { useMapState } from "@/contexts/MapContext";
 import { ZONES_GEOJSON } from "@/data/zones.geojson";
-import { ZONE_STYLES, LEVEL_LABELS } from "@/constants/map";
+import {
+  LEVEL_LABELS,
+  ZONE_FILL_STYLES,
+  ZONE_HALO_STYLES,
+  ZONE_STYLES,
+} from "@/constants/map";
 import type { ZoneProperties } from "@/types";
 
 export default function ZoneLayers() {
@@ -23,27 +28,40 @@ export default function ZoneLayers() {
     features: visibleFeatures,
   };
 
+  const layerProps = (feature: GeoJSON.Feature | undefined) =>
+    feature?.properties as ZoneProperties;
+
   return (
-    <GeoJSON
-      // Key forzado para re-render al cambiar zonas activas
-      key={JSON.stringify(zones)}
-      data={filteredGeoJSON as GeoJSON.FeatureCollection}
-      style={(feature) => {
-        const props = feature?.properties as ZoneProperties;
-        return ZONE_STYLES[props.level];
-      }}
-      onEachFeature={(feature, layer) => {
-        const props = feature.properties as ZoneProperties;
-        layer.bindPopup(
-          `<div style="font-family:'DM Sans',sans-serif;max-width:280px">
-            <div style="font-weight:700;font-size:14px;margin-bottom:4px">${props.name}</div>
-            <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:${ZONE_STYLES[props.level].color};margin-bottom:6px">
-              ${LEVEL_LABELS[props.level]}
-            </div>
-            ${props.rationale ? `<div style="font-size:12px;color:#cbd5e1;line-height:1.4;border-top:1px solid #334155;padding-top:6px">${props.rationale}</div>` : ""}
-          </div>`
-        );
-      }}
-    />
+    <>
+      <GeoJSON
+        key={`zone-halo-${JSON.stringify(zones)}`}
+        data={filteredGeoJSON as GeoJSON.FeatureCollection}
+        interactive={false}
+        style={(feature) => ZONE_HALO_STYLES[layerProps(feature).level]}
+      />
+      <GeoJSON
+        key={`zone-fill-${JSON.stringify(zones)}`}
+        data={filteredGeoJSON as GeoJSON.FeatureCollection}
+        interactive={false}
+        style={(feature) => ZONE_FILL_STYLES[layerProps(feature).level]}
+      />
+      <GeoJSON
+        key={`zone-boundary-${JSON.stringify(zones)}`}
+        data={filteredGeoJSON as GeoJSON.FeatureCollection}
+        style={(feature) => ZONE_STYLES[layerProps(feature).level]}
+        onEachFeature={(feature, layer) => {
+          const props = feature.properties as ZoneProperties;
+          layer.bindPopup(
+            `<div style="font-family:'DM Sans',sans-serif;max-width:280px">
+              <div style="font-weight:700;font-size:14px;margin-bottom:4px">${props.name}</div>
+              <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:${ZONE_STYLES[props.level].color};margin-bottom:6px">
+                ${LEVEL_LABELS[props.level]}
+              </div>
+              ${props.rationale ? `<div style="font-size:12px;color:#54656B;line-height:1.4;border-top:1px solid #D5E0E3;padding-top:6px">${props.rationale}</div>` : ""}
+            </div>`
+          );
+        }}
+      />
+    </>
   );
 }

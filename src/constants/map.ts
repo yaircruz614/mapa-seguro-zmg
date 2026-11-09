@@ -60,6 +60,48 @@ export const ZONE_STYLES: Record<SecurityLevel, ZoneStyle> = {
   },
 };
 
+export const ZONE_HALO_STYLES: Record<SecurityLevel, ZoneStyle> = {
+  safe: {
+    color: "#39745F",
+    fillColor: "#E3F0EB",
+    fillOpacity: 0.06,
+    weight: 12,
+  },
+  caution: {
+    color: "#A65F16",
+    fillColor: "#FFF0D5",
+    fillOpacity: 0.07,
+    weight: 12,
+  },
+  critical: {
+    color: "#8F2D3A",
+    fillColor: "#F8E3E6",
+    fillOpacity: 0.08,
+    weight: 12,
+  },
+};
+
+export const ZONE_FILL_STYLES: Record<SecurityLevel, ZoneStyle> = {
+  safe: {
+    color: "#39745F",
+    fillColor: "#E3F0EB",
+    fillOpacity: 0.22,
+    weight: 1,
+  },
+  caution: {
+    color: "#A65F16",
+    fillColor: "#FFF0D5",
+    fillOpacity: 0.24,
+    weight: 1,
+  },
+  critical: {
+    color: "#8F2D3A",
+    fillColor: "#F8E3E6",
+    fillOpacity: 0.27,
+    weight: 1,
+  },
+};
+
 // Colores para popups según nivel
 export const LEVEL_COLORS: Record<SecurityLevel, string> = {
   safe: "#39745F",
