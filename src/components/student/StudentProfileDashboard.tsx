@@ -5,6 +5,7 @@ import { AlertTriangle, Check, HeartPulse, LockKeyhole, LogOut, MapPin, ShieldCh
 import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase/client";
+import LocationSharingPanel from "@/components/location/LocationSharingPanel";
 
 type StudentForm = {
   fullName: string;
@@ -207,6 +208,7 @@ export default function StudentProfileDashboard() {
           <section className="rounded-2xl border border-brand-border bg-brand-panel p-5 sm:p-8">
             <SectionHeading icon={<LockKeyhole size={20} />} title="Privacidad y seguridad" detail="Puedes consultar el estado; los permisos sensibles requieren autorización del responsable." />
             <div className="mt-5 grid gap-3 sm:grid-cols-2"><InfoRow title="Ubicación" detail={relationship?.status === "ACTIVE" ? "Se mostrará solo con autorización." : "Pendiente de vinculación."} /><InfoRow title="Alertas y ayuda" detail="Las instrucciones importantes aparecerán aquí cuando estén disponibles." /></div>
+            <LocationSharingPanel userId={user?.id ?? ""} />
           </section>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center"><button disabled={isSaving} className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent-green px-5 py-3 text-sm font-semibold text-brand-dark hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-green">{isSaving ? "Guardando..." : <><Check size={16} /> Guardar perfil</>}</button><p className="text-xs text-gray-500">Puedes guardar avances y completar la información después.</p></div>

@@ -21,6 +21,7 @@ import RouteLayer from "./RouteLayer";
 import UNEMarkers from "./UNEMarkers";
 import ShareSafeLocationButton from "./ShareSafeLocationButton";
 import JudgesKPIBar from "@/components/stats/JudgesKPIBar";
+import GuardianLocationMarker from "./GuardianLocationMarker";
 import { useMapState } from "@/contexts/MapContext";
 import {
   GDL_CENTER,
@@ -59,6 +60,7 @@ export default function MapRender() {
         <UNEMarkers />
         <UserLocationMarker />
         <RouteLayer />
+        <GuardianLocationMarker />
         <MapControls />
       </MapContainer>
 

@@ -1,0 +1,291 @@
+"use client";
+
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { HeartHandshake, LogOut, MapPin, Save, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { useAuth } from "@/contexts/AuthContext";
+import { createClient } from "@/lib/supabase/client";
+import LocationSharingPanel from "@/components/location/LocationSharingPanel";
+
+type AssistedForm = {
+  fullName: string;
+  preferredName: string;
+  birthDate: string;
+  city: string;
+  contactPhone: string;
+  bloodType: string;
+  allergies: string;
+  medications: string;
+  medicalConditions: string;
+  supportNeeds: string;
+  emergencyNotes: string;
+  communicationPreferences: string[];
+  accessibilityNeeds: string[];
+  mobilityNeeds: string[];
+  orientationNotes: string;
+};
+
+const emptyForm: AssistedForm = {
+  fullName: "",
+  preferredName: "",
+  birthDate: "",
+  city: "",
+  contactPhone: "",
+  bloodType: "",
+  allergies: "",
+  medications: "",
+  medicalConditions: "",
+  supportNeeds: "",
+  emergencyNotes: "",
+  communicationPreferences: [],
+  accessibilityNeeds: [],
+  mobilityNeeds: [],
+  orientationNotes: "",
+};
+
+const communicationOptions = [
+  ["written", "Prefiero comunicación escrita"],
+  ["spoken", "Prefiero comunicación verbal"],
+  ["call", "Prefiero llamadas telefónicas"],
+  ["simple", "Necesito instrucciones sencillas"],
+  ["time", "Necesito más tiempo para responder"],
+];
+const accessibilityOptions = [
+  ["visual", "Apoyo visual"],
+  ["auditory", "Apoyo auditivo"],
+  ["mobility", "Apoyo para moverme"],
+  ["speech", "Apoyo para comunicarme"],
+  ["screen-reader", "Uso lector de pantalla"],
+  ["large-controls", "Necesito controles grandes"],
+];
+const mobilityOptions = [
+  ["wheelchair", "Uso silla de ruedas"],
+  ["cane", "Uso bastón o andadera"],
+  ["stairs", "Tengo dificultad con escaleras"],
+  ["accessible-routes", "Necesito rutas accesibles"],
+  ["accompaniment", "Necesito acompañamiento"],
+  ["orientation", "Puedo desorientarme"],
+];
+
+export default function AssistedProfileDashboard() {
+  const { user, signOut } = useAuth();
+  const [form, setForm] = useState<AssistedForm>(emptyForm);
+  const [status, setStatus] = useState<"INCOMPLETE" | "PENDING" | "ACTIVE">("INCOMPLETE");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setIsLoading(false);
+      return;
+    }
+    const userId = user.id;
+    const userName = user.name;
+
+    async function loadProfile() {
+      const { data, error: loadError } = await createClient()
+        .from("assisted_profiles")
+        .select("full_name, preferred_name, birth_date, city, contact_phone, blood_type, allergies, medications, medical_conditions, support_needs, emergency_notes, communication_preferences, accessibility_needs, mobility_needs, orientation_notes, profile_status")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      if (loadError) {
+        setError("No se pudo cargar tu información. Verifica que el perfil ASSISTED esté configurado en Supabase.");
+      } else if (data) {
+        setForm({
+          fullName: data.full_name ?? userName,
+          preferredName: data.preferred_name ?? "",
+          birthDate: data.birth_date ?? "",
+          city: data.city ?? "",
+          contactPhone: data.contact_phone ?? "",
+          bloodType: data.blood_type ?? "",
+          allergies: data.allergies ?? "",
+          medications: data.medications ?? "",
+          medicalConditions: data.medical_conditions ?? "",
+          supportNeeds: data.support_needs ?? "",
+          emergencyNotes: data.emergency_notes ?? "",
+          communicationPreferences: getStringArray(data.communication_preferences),
+          accessibilityNeeds: getStringArray(data.accessibility_needs),
+          mobilityNeeds: getStringArray(data.mobility_needs),
+          orientationNotes: data.orientation_notes ?? "",
+        });
+        setStatus(data.profile_status ?? "INCOMPLETE");
+      } else {
+        setForm((current) => ({ ...current, fullName: userName }));
+      }
+      setIsLoading(false);
+    }
+
+    void loadProfile();
+  }, [user]);
+
+  const age = useMemo(() => calculateAge(form.birthDate), [form.birthDate]);
+  const displayName = form.preferredName.trim() || form.fullName.trim() || user?.name || "tu perfil";
+
+  function updateField(field: keyof AssistedForm, value: string) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  function toggleOption(field: "communicationPreferences" | "accessibilityNeeds" | "mobilityNeeds", value: string) {
+    setForm((current) => ({
+      ...current,
+      [field]: current[field].includes(value) ? current[field].filter((item) => item !== value) : [...current[field], value],
+    }));
+  }
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user?.id || !form.fullName.trim()) {
+      setError("Escribe tu nombre completo para guardar el perfil.");
+      return;
+    }
+    if (form.birthDate && new Date(`${form.birthDate}T00:00:00`) > new Date()) {
+      setError("La fecha de nacimiento no puede estar en el futuro.");
+      return;
+    }
+
+    setIsSaving(true);
+    setMessage(null);
+    setError(null);
+    const { error: saveError } = await createClient().from("assisted_profiles").upsert({
+      user_id: user.id,
+      full_name: form.fullName.trim(),
+      preferred_name: form.preferredName.trim() || null,
+      birth_date: form.birthDate || null,
+      city: form.city.trim() || null,
+      contact_phone: form.contactPhone.trim() || null,
+      blood_type: form.bloodType || null,
+      allergies: form.allergies.trim() || null,
+      medications: form.medications.trim() || null,
+      medical_conditions: form.medicalConditions.trim() || null,
+      support_needs: form.supportNeeds.trim() || null,
+      emergency_notes: form.emergencyNotes.trim() || null,
+      communication_preferences: form.communicationPreferences,
+      accessibility_needs: form.accessibilityNeeds,
+      mobility_needs: form.mobilityNeeds,
+      orientation_notes: form.orientationNotes.trim() || null,
+      profile_status: "ACTIVE",
+    }, { onConflict: "user_id" });
+    setIsSaving(false);
+    if (saveError) {
+      setError("No se pudo guardar tu información. Inténtalo nuevamente.");
+      return;
+    }
+    setStatus("ACTIVE");
+    setMessage("Tu información se guardó correctamente.");
+  }
+
+  async function handleSignOut() {
+    await signOut();
+    window.location.assign("/");
+  }
+
+  if (!user?.id || isLoading) return <main className="flex min-h-dvh items-center justify-center bg-brand-dark text-sm text-gray-400">Cargando tu perfil...</main>;
+
+  return (
+    <main className="min-h-dvh bg-brand-dark px-4 py-5 text-gray-200 sm:px-8 sm:py-8">
+      <div className="mx-auto max-w-5xl">
+        <header className="flex flex-col gap-4 border-b border-brand-border pb-6 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-accent-green">Perfil de apoyo</p>
+            <h1 className="mt-2 font-display text-3xl text-white sm:text-4xl">Tu seguridad, paso a paso</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-400">Administra la información que puede ayudar a tus responsables a apoyarte. Puedes dejar vacíos los campos que no necesites.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/?view=map" className="inline-flex items-center gap-2 rounded-lg bg-accent-green px-3 py-2 text-sm font-semibold text-brand-dark hover:bg-emerald-300"><MapPin size={16} /> Volver al mapa</Link>
+            <button type="button" onClick={() => void handleSignOut()} className="inline-flex items-center gap-2 rounded-lg border border-brand-border px-3 py-2 text-sm text-gray-300 hover:border-accent-red hover:text-accent-red"><LogOut size={16} /> Salir</button>
+          </div>
+        </header>
+
+        <section className="mt-6 grid gap-4 sm:grid-cols-3">
+          <Summary icon={<HeartHandshake size={18} />} label="Hola" value={displayName} />
+          <Summary icon={<ShieldCheck size={18} />} label="Estado del perfil" value={status === "ACTIVE" ? "Información guardada" : "Información pendiente"} />
+          <Summary icon={<MapPin size={18} />} label="Privacidad" value="La ubicación no se comparte por defecto" />
+        </section>
+
+        {(message || error) && <p role={error ? "alert" : "status"} className={`mt-4 rounded-lg border px-4 py-3 text-sm ${error ? "border-accent-red/30 bg-accent-red/10 text-accent-red" : "border-accent-green/30 bg-accent-green/10 text-accent-green"}`}>{error ?? message}</p>}
+
+        <form onSubmit={(event) => void saveProfile(event)} className="mt-6 space-y-5">
+          <Section title="Mi información" description="Datos básicos para identificarte y contactarte.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Nombre completo" value={form.fullName} onChange={(value) => updateField("fullName", value)} required />
+              <Field label="Nombre preferido" value={form.preferredName} onChange={(value) => updateField("preferredName", value)} />
+              <Field label="Fecha de nacimiento" type="date" value={form.birthDate} onChange={(value) => updateField("birthDate", value)} />
+              <Field label="Edad calculada" value={age === null ? "Se calculará al indicar la fecha" : `${age} años`} onChange={() => undefined} disabled />
+              <Field label="Ciudad o zona" value={form.city} onChange={(value) => updateField("city", value)} />
+              <Field label="Teléfono de contacto" type="tel" value={form.contactPhone} onChange={(value) => updateField("contactPhone", value)} />
+            </div>
+          </Section>
+
+          <Section title="Salud y necesidades" description="Comparte solo lo necesario para recibir apoyo en una emergencia.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Tipo de sangre" value={form.bloodType} onChange={(value) => updateField("bloodType", value)} placeholder="Ej. O positivo" />
+              <TextArea label="Alergias" value={form.allergies} onChange={(value) => updateField("allergies", value)} />
+              <TextArea label="Medicamentos importantes" value={form.medications} onChange={(value) => updateField("medications", value)} />
+              <TextArea label="Condiciones relevantes" value={form.medicalConditions} onChange={(value) => updateField("medicalConditions", value)} />
+              <TextArea label="Necesidades de apoyo" value={form.supportNeeds} onChange={(value) => updateField("supportNeeds", value)} />
+              <TextArea label="Notas para una emergencia" value={form.emergencyNotes} onChange={(value) => updateField("emergencyNotes", value)} />
+            </div>
+            <p className="mt-3 text-xs leading-5 text-gray-500">Esta información es sensible y solo debe estar disponible para responsables autorizados mediante las políticas de seguridad.</p>
+          </Section>
+
+          <Section title="Comunicación y accesibilidad" description="Elige las formas de apoyo que te resultan más cómodas.">
+            <OptionGroup title="Preferencias de comunicación" options={communicationOptions} selected={form.communicationPreferences} onToggle={(value) => toggleOption("communicationPreferences", value)} />
+            <OptionGroup title="Necesidades de accesibilidad" options={accessibilityOptions} selected={form.accessibilityNeeds} onToggle={(value) => toggleOption("accessibilityNeeds", value)} />
+          </Section>
+
+          <Section title="Movilidad y orientación" description="Estas opciones ayudan a tus responsables a apoyarte mejor.">
+            <OptionGroup title="Apoyos que pueden ser útiles" options={mobilityOptions} selected={form.mobilityNeeds} onToggle={(value) => toggleOption("mobilityNeeds", value)} />
+            <TextArea label="Indicaciones adicionales" value={form.orientationNotes} onChange={(value) => updateField("orientationNotes", value)} />
+          </Section>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs leading-5 text-gray-500">Tus responsables y permisos se administran mediante una vinculación autorizada.</p>
+            <button type="submit" disabled={isSaving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent-green px-5 py-3 text-sm font-semibold text-brand-dark hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"><Save size={17} /> {isSaving ? "Guardando..." : "Guardar información"}</button>
+          </div>
+        </form>
+
+        <section className="mt-8 rounded-2xl border border-brand-border bg-brand-panel p-5 sm:p-8">
+          <div className="flex gap-3"><ShieldCheck className="mt-0.5 text-accent-green" size={20} /><div><h2 className="font-display text-2xl text-white">Ubicación y apoyo</h2><p className="mt-1 text-sm leading-6 text-gray-400">Tu ubicación solo se comparte con responsables autorizados. Puedes pausarla cuando el permiso esté activo.</p></div></div>
+          <LocationSharingPanel userId={user.id} />
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function getStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
+function calculateAge(birthDate: string): number | null {
+  if (!birthDate) return null;
+  const birth = new Date(`${birthDate}T00:00:00`);
+  if (Number.isNaN(birth.getTime()) || birth > new Date()) return null;
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  if (today.getMonth() < birth.getMonth() || (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())) age -= 1;
+  return age;
+}
+
+function Summary({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+  return <div className="rounded-xl border border-brand-border bg-brand-panel p-4"><div className="flex items-center gap-2 text-accent-green">{icon}<span className="text-xs uppercase tracking-wide text-gray-500">{label}</span></div><p className="mt-2 text-sm text-white">{value}</p></div>;
+}
+
+function Section({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+  return <section className="rounded-2xl border border-brand-border bg-brand-panel p-5 sm:p-8"><h2 className="font-display text-2xl text-white">{title}</h2><p className="mt-1 text-sm leading-6 text-gray-400">{description}</p><div className="mt-5">{children}</div></section>;
+}
+
+function Field({ label, value, onChange, type = "text", required = false, disabled = false, placeholder }: { label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean; disabled?: boolean; placeholder?: string }) {
+  return <label className="block text-sm text-gray-300"><span className="mb-1.5 block">{label}{required && <span className="text-accent-green"> *</span>}</span><input type={type} required={required} disabled={disabled} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="min-h-11 w-full rounded-lg border border-brand-border bg-brand-dark px-3 py-2 text-sm text-white outline-none focus:border-accent-green disabled:cursor-not-allowed disabled:text-gray-500" /></label>;
+}
+
+function TextArea({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return <label className="block text-sm text-gray-300"><span className="mb-1.5 block">{label}</span><textarea rows={3} value={value} onChange={(event) => onChange(event.target.value)} className="w-full rounded-lg border border-brand-border bg-brand-dark px-3 py-2 text-sm text-white outline-none focus:border-accent-green" /></label>;
+}
+
+function OptionGroup({ title, options, selected, onToggle }: { title: string; options: string[][]; selected: string[]; onToggle: (value: string) => void }) {
+  return <fieldset className="mb-5 last:mb-0"><legend className="mb-3 text-sm font-medium text-gray-300">{title}</legend><div className="grid gap-2 sm:grid-cols-2">{options.map(([value, label]) => <label key={value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-brand-border px-3 py-2 text-sm text-gray-300 hover:border-accent-green/60"><input type="checkbox" checked={selected.includes(value)} onChange={() => onToggle(value)} className="h-4 w-4 accent-emerald-400" />{label}</label>)}</div></fieldset>;
+}

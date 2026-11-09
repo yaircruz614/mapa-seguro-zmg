@@ -1,6 +1,5 @@
-import RoleLanding from "@/components/auth/RoleLanding";
-import { UserRole } from "@/types";
+import AssistedProfileDashboard from "@/components/assisted/AssistedProfileDashboard";
 
 export default function AssistedProfilePage() {
-  return <RoleLanding role={UserRole.ASSISTED} />;
+  return <AssistedProfileDashboard />;
 }
