@@ -143,7 +143,7 @@ Donde cada indicador $I$ se normaliza en el rango $[0, 1]$.
 3. **Clasificación de nivel**: Asignación de `safe`/`caution`/`critical` según el entorno de la zona donde se ubica el POI
 4. **Validación**: Verificación contra mapas públicos y directorios institucionales
 5. **Polígonos históricos**: Aproximaciones rectangulares que cubren colonias/sectores reconocidos
-6. **Superficie provisional**: Interpolación IDW visual entre los centros de las zonas con índice `R` documentado, limitada a la extensión de esos datos. Esta capa es derivada y no representa mediciones oficiales.
+6. **Manchas provisionales**: Geometrías orgánicas fijas, generadas en coordenadas WGS84 a partir de la extensión de cada zona y su índice `R` documentado. La forma es reproducible y permanece anclada al territorio al cambiar el zoom; no representa mediciones oficiales.
 
 ### 5.3 Integración provisional de fuentes
 
@@ -160,7 +160,7 @@ La aplicación no descarga automáticamente esas fuentes ni las presenta como si
 | `derivado` | Resultado calculado a partir de datos existentes |
 | `datos_insuficientes` | No hay cobertura suficiente para calcular una intensidad confiable |
 
-La superficie visible actual es `derivada`, tiene resolución visual de 42 × 34 celdas y utiliza una interpolación IDW con hasta ocho zonas vecinas. No debe interpretarse como una medición de delitos, iluminación o patrullaje.
+La visualización visible actual es `derivada`: cada zona tiene una mancha orgánica y un halo calculados desde su geometría e índice `R`. No debe interpretarse como una medición de delitos, iluminación o patrullaje.
 
 ### 5.5 Limitaciones
 
