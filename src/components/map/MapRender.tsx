@@ -51,7 +51,7 @@ export default function MapRender() {
         className={`w-full h-full min-h-dvh min-h-screen z-0 touch-manipulation ${
           isDarkTile ? "" : "map-light-tone"
         }`}
-        style={{ background: isDarkTile ? "#0f1117" : "#e5e7e6" }}
+        style={{ background: isDarkTile ? "#E9EFF1" : "#E9EFF1" }}
       >
         <MapInvalidator />
         <TileUpdater />

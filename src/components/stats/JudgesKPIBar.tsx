@@ -17,13 +17,13 @@ function KPIItem({ label, value, icon, hint }: KPIItemProps) {
   return (
     <div
       title={hint}
-      className="rounded-lg border border-brand-border bg-brand-panel/90 px-2 py-1 backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.3)] min-h-[50px]"
+      className="rounded-lg border border-brand-border bg-brand-panel/95 px-2 py-1 backdrop-blur-md shadow-[0_4px_16px_rgba(38,50,56,0.12)] min-h-[50px]"
     >
-      <div className="mb-0.5 flex items-center justify-center gap-1 text-[8px] uppercase tracking-wide text-[#a0a4b0] text-center max-md:text-[7px]">
+      <div className="mb-0.5 flex items-center justify-center gap-1 text-[8px] uppercase tracking-wide text-gray-400 text-center max-md:text-[7px]">
         {icon}
         <span className="leading-none">{label}</span>
       </div>
-      <div className="font-mono text-[13px] font-bold leading-none text-[#e8eaed] text-center max-md:text-[12px]">{value}</div>
+      <div className="font-mono text-[13px] font-bold leading-none text-gray-700 text-center max-md:text-[12px]">{value}</div>
     </div>
   );
 }

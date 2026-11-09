@@ -41,20 +41,20 @@ export const TILE_ATTRIBUTION =
 // Estilos por nivel de seguridad
 export const ZONE_STYLES: Record<SecurityLevel, ZoneStyle> = {
   safe: {
-    color: "#34d399",
-    fillColor: "#34d399",
+    color: "#39745F",
+    fillColor: "#E3F0EB",
     fillOpacity: 0.15,
     weight: 2,
   },
   caution: {
-    color: "#fbbf24",
-    fillColor: "#fbbf24",
+    color: "#8A681F",
+    fillColor: "#FFF4D6",
     fillOpacity: 0.15,
     weight: 2,
   },
   critical: {
-    color: "#f87171",
-    fillColor: "#f87171",
+    color: "#A44A4A",
+    fillColor: "#FBE8E8",
     fillOpacity: 0.18,
     weight: 2,
   },
@@ -62,9 +62,9 @@ export const ZONE_STYLES: Record<SecurityLevel, ZoneStyle> = {
 
 // Colores para popups según nivel
 export const LEVEL_COLORS: Record<SecurityLevel, string> = {
-  safe: "#34d399",
-  caution: "#fbbf24",
-  critical: "#f87171",
+  safe: "#39745F",
+  caution: "#8A681F",
+  critical: "#A44A4A",
 };
 
 // Labels legibles para el usuario

@@ -84,7 +84,7 @@ export default function AuthScreen() {
     <main className="min-h-dvh overflow-y-auto bg-brand-dark px-5 py-8 text-gray-200 sm:px-8">
       <div className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-5xl items-center justify-center">
         <section className="grid w-full overflow-hidden rounded-2xl border border-brand-border bg-brand-panel shadow-2xl md:grid-cols-[1.05fr_0.95fr]">
-          <div className="flex flex-col justify-between bg-[radial-gradient(circle_at_top_left,_rgba(52,211,153,0.18),_transparent_45%)] p-7 sm:p-12">
+          <div className="flex flex-col justify-between bg-brand-card p-7 sm:p-12">
             <div><p className="mb-10 flex items-center gap-2 font-display text-xl font-bold tracking-tight"><span className="h-2.5 w-2.5 rounded-full bg-accent-green shadow-[0_0_14px_#34d399]" /> Mapa seguro ZMG</p><p className="mb-3 font-mono text-xs uppercase tracking-[0.22em] text-accent-green">Mapa de seguridad ZMG</p><h1 className="max-w-md font-display text-4xl leading-tight text-white sm:text-5xl">Muévete con más información.</h1><p className="mt-5 max-w-md text-sm leading-6 text-gray-400">Consulta zonas, puntos de apoyo y rutas seguras en la Zona Metropolitana de Guadalajara.</p></div>
             <button type="button" onClick={enterAsGuest} className="mt-12 flex w-full items-center justify-between rounded-xl border border-accent-green/40 bg-accent-green/10 px-4 py-4 text-left text-sm text-white transition hover:bg-accent-green/20"><span><strong className="block">Continuar como invitado</strong><span className="text-xs text-gray-400">Explora el mapa sin crear una cuenta</span></span><ArrowRight size={18} className="text-accent-green" /></button>
           </div>

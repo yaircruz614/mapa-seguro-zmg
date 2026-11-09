@@ -24,7 +24,7 @@ export default function POIFilters() {
           disabled={allActive}
           className={`flex-1 text-[11px] font-medium py-1.5 rounded-lg border transition-all duration-200 ${
             allActive
-              ? "border-brand-border text-[#6b7280] cursor-default opacity-50"
+              ? "border-brand-border text-gray-500 cursor-default opacity-50"
               : "border-accent-purple/40 text-accent-purple hover:bg-accent-purple/10"
           }`}
         >
@@ -35,7 +35,7 @@ export default function POIFilters() {
           disabled={noneActive}
           className={`flex-1 text-[11px] font-medium py-1.5 rounded-lg border transition-all duration-200 ${
             noneActive
-              ? "border-brand-border text-[#6b7280] cursor-default opacity-50"
+              ? "border-brand-border text-gray-500 cursor-default opacity-50"
               : "border-red-500/40 text-red-400 hover:bg-red-500/10"
           }`}
         >
@@ -92,7 +92,7 @@ export default function POIFilters() {
             <span className="text-[13px] flex-1 text-left transition-colors duration-200">{label}</span>
 
             {/* Count badge */}
-            <span className="font-mono text-[11px] text-[#a0a4b0] bg-brand-dark px-1.5 py-0.5 rounded-md">
+            <span className="font-mono text-[11px] text-gray-400 bg-brand-dark px-1.5 py-0.5 rounded-md">
               {count}
             </span>
           </button>

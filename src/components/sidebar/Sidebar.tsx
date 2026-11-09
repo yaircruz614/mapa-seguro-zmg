@@ -46,13 +46,13 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           {/* Botón cerrar solo en móvil */}
           <button
             onClick={onClose}
-            className="md:hidden w-9 h-9 rounded-lg flex items-center justify-center text-[#a0a4b0] hover:text-white hover:bg-brand-hover transition-colors active:scale-95"
+            className="md:hidden w-9 h-9 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-brand-hover transition-colors active:scale-95"
             aria-label="Cerrar menú"
           >
             <X size={20} />
           </button>
         </div>
-        <div className="text-[11px] text-[#a0a4b0] mt-1 tracking-[2px] uppercase">
+        <div className="text-[11px] text-gray-400 mt-1 tracking-[2px] uppercase">
           Zona Metropolitana de Guadalajara
         </div>
         <div className="mt-4 flex items-center justify-between rounded-lg border border-brand-border bg-brand-dark/40 px-3 py-2 text-xs">

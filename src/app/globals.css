@@ -18,14 +18,14 @@
 :root {
   --font-display: "EngraversGothicBT", "Copperplate", "Copperplate Gothic Light", Georgia, serif;
   --font-sans: "DM Sans", system-ui, sans-serif;
-  --color-base: #0F172A;
-  --color-surface1: #1a2640;
-  --color-surface2: #253550;
-  --color-surface3: #3a4860;
-  --color-border: #4a5a70;
-  --color-text-primary: #e8eaed;
-  --color-text-secondary: #a0a4b0;
-  --color-text-tertiary: #6b7280;
+  --color-base: #F4F7F8;
+  --color-surface1: #FFFFFF;
+  --color-surface2: #F8FAFA;
+  --color-surface3: #EEF6F7;
+  --color-border: #D5E0E3;
+  --color-text-primary: #263238;
+  --color-text-secondary: #54656B;
+  --color-text-tertiary: #718087;
 }
 
 /* ── Reset ── */
@@ -48,17 +48,17 @@ input, select, textarea {
   width: 4px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #4a5a70;
+  background: #B8C9CE;
   border-radius: 4px;
 }
 
 /* ── Leaflet popup override ── */
 .leaflet-popup-content-wrapper {
-  background: #1a2640 !important;
-  color: #e8eaed !important;
+  background: #FFFFFF !important;
+  color: #263238 !important;
   border-radius: 12px !important;
-  border: 1px solid #4a5a70 !important;
-  box-shadow: 0 12px 40px rgba(0,0,0,0.6) !important;
+  border: 1px solid #D5E0E3 !important;
+  box-shadow: 0 8px 24px rgba(38,50,56,0.14) !important;
   font-family: 'DM Sans', sans-serif !important;
 }
 
@@ -67,7 +67,7 @@ input, select, textarea {
 }
 
 .leaflet-popup-tip {
-  background: #1a2640 !important;
+  background: #FFFFFF !important;
 }
 
 /* ── Leaflet zoom override ── */
@@ -76,9 +76,9 @@ input, select, textarea {
 }
 
 .leaflet-control-zoom a {
-  background: #1a2640 !important;
-  color: #e8eaed !important;
-  border: 1px solid #4a5a70 !important;
+  background: #FFFFFF !important;
+  color: #263238 !important;
+  border: 1px solid #D5E0E3 !important;
   width: 36px !important;
   height: 36px !important;
   line-height: 36px !important;
@@ -130,7 +130,13 @@ input, select, textarea {
 }
 
 .map-light-tone .leaflet-container {
-  background: #e5e7e6;
+  background: #E9EFF1;
+}
+
+@layer utilities {
+  .text-white {
+    color: #263238 !important;
+  }
 }
 
 /* ── Leaflet popup fade ── */
@@ -142,4 +148,3 @@ input, select, textarea {
   0% { opacity: 0; transform: translateY(4px); }
   100% { opacity: 1; transform: translateY(0); }
 }
-

@@ -8,20 +8,28 @@ const config: Config = {
     extend: {
       colors: {
         brand: {
-          dark: "#0F172A",
-          panel: "#1a2640",
-          card: "#253550",
-          hover: "#253550",
-          surface3: "#3a4860",
-          border: "#4a5a70",
+          dark: "#F4F7F8",
+          panel: "#FFFFFF",
+          card: "#F8FAFA",
+          hover: "#E9EFF1",
+          surface3: "#EEF6F7",
+          border: "#D5E0E3",
         },
         accent: {
-          green: "#34d399",
-          yellow: "#fbbf24",
-          red: "#f87171",
-          purple: "#a78bfa",
-          blue: "#60a5fa",
-          pink: "#f472b6",
+          green: "#39745F",
+          yellow: "#8A681F",
+          red: "#A44A4A",
+          purple: "#2F6673",
+          blue: "#356B82",
+          pink: "#6F9B8B",
+        },
+        gray: {
+          200: "#37474F",
+          300: "#455A64",
+          400: "#54656B",
+          500: "#718087",
+          600: "#60747A",
+          700: "#455A64",
         },
       },
       fontFamily: {
@@ -38,8 +46,8 @@ const config: Config = {
       },
       keyframes: {
         pulseDot: {
-          "0%, 100%": { boxShadow: "0 0 8px #34d399" },
-          "50%": { boxShadow: "0 0 20px #34d399, 0 0 40px rgba(52,211,153,0.3)" },
+          "0%, 100%": { boxShadow: "0 0 4px rgba(57,116,95,0.25)" },
+          "50%": { boxShadow: "0 0 10px rgba(57,116,95,0.35)" },
         },
         fadeIn: {
           "0%": { opacity: "0" },

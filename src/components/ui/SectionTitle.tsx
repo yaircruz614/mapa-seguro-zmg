@@ -8,7 +8,7 @@ interface SectionTitleProps {
 
 export default function SectionTitle({ children }: SectionTitleProps) {
   return (
-    <div className="px-5 pt-4 pb-2 font-display text-[10px] tracking-[2.5px] uppercase text-[#a0a4b0]">
+    <div className="px-5 pt-4 pb-2 font-display text-[10px] tracking-[2.5px] uppercase text-gray-400">
       {children}
     </div>
   );
