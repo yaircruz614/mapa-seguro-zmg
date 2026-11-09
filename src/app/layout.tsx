@@ -8,7 +8,7 @@ import { MapProvider } from "@/contexts/MapContext";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "EDUNEX — Mapa de Seguridad",
+  title: "Mapa Seguro ZMG — Mapa de Seguridad",
   description:
     "Mapa interactivo de seguridad para la Zona Metropolitana de Guadalajara. Hospitales, comisarías, puntos púrpura, tótems C5, y más.",
   keywords: ["seguridad", "guadalajara", "mapa", "ZMG", "jalisco"],

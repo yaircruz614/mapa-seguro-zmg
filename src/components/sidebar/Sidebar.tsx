@@ -41,7 +41,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5 font-display text-xl font-bold tracking-tight">
             <LiveDot />
-            EDUNEX
+            Mapa Seguro ZMG
           </div>
           {/* Botón cerrar solo en móvil */}
           <button

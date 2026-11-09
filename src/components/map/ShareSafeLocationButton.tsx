@@ -54,11 +54,11 @@ export default function ShareSafeLocationButton() {
 
       const [lat, lng] = location;
       const link = toMapsLink(lat, lng);
-      const text = `Ubicación compartida desde EDUNEX: ${link}`;
+      const text = `Ubicación compartida desde Mapa Seguro ZMG: ${link}`;
 
       if (navigator.share) {
         await navigator.share({
-          title: "EDUNEX",
+          title: "Mapa Seguro ZMG",
           text,
           url: link,
         });
