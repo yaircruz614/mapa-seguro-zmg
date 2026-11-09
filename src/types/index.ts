@@ -102,6 +102,7 @@ export interface ZoneProperties {
   name: string;
   level: SecurityLevel;
   rationale: string;
+  riskScore?: number;
 }
 
 // ── Estilos de zona en el mapa ──

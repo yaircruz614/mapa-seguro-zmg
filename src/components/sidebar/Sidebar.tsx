@@ -7,6 +7,7 @@
 import ZoneLegend from "@/components/filters/ZoneLegend";
 import POIFilters from "@/components/filters/POIFilters";
 import RoutePlanner from "@/components/filters/RoutePlanner";
+import SecurityDataStatus from "@/components/filters/SecurityDataStatus";
 import StatsGrid from "@/components/stats/StatsGrid";
 import SectionTitle from "@/components/ui/SectionTitle";
 import LiveDot from "@/components/ui/LiveDot";
@@ -66,6 +67,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       {/* Zones */}
       <SectionTitle>Zonas de Seguridad</SectionTitle>
       <ZoneLegend />
+      <SecurityDataStatus />
 
       {/* POI Filters */}
       <SectionTitle>Puntos de Interés</SectionTitle>

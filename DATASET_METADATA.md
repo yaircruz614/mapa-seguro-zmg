@@ -151,6 +151,8 @@ Donde cada indicador $I$ se normaliza en el rango $[0, 1]$.
 - El modelo de riesgo usa valores **estimados cualitativamente** a partir de datos públicos — no son cálculos estadísticos formales
 - Los datos representan un **snapshot estático** y no se actualizan en tiempo real
 - Municipios periféricos (Juanacatlán, Ixtlahuacán, Zapotlanejo) tienen **cobertura mínima**
+- La visualización de manchas usa los valores `R` documentados en `src/data/zone-risk-scores.ts` como una **aproximación visual de prototipo**. No representa una medición oficial ni una interpolación estadística real; debe sustituirse cuando existan datos georreferenciados validados.
+- Las fuentes investigadas y su estado de integración se registran en `src/data/security-sources.ts`. Las fuentes oficiales de incidencia, territorio, percepción y movilidad están enlazadas; el alumbrado metropolitano homogéneo y los eventos georreferenciados siguen pendientes.
 
 ---
 

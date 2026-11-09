@@ -7,6 +7,8 @@
 import { GeoJSON } from "react-leaflet";
 import { useMapState } from "@/contexts/MapContext";
 import { ZONES_GEOJSON } from "@/data/zones.geojson";
+import { ZONE_RISK_SCORES } from "@/data/zone-risk-scores";
+import RiskHeatmapLayer from "./RiskHeatmapLayer";
 import {
   LEVEL_LABELS,
   ZONE_FILL_STYLES,
@@ -33,6 +35,7 @@ export default function ZoneLayers() {
 
   return (
     <>
+      <RiskHeatmapLayer />
       <GeoJSON
         key={`zone-halo-${JSON.stringify(zones)}`}
         data={filteredGeoJSON as GeoJSON.FeatureCollection}
@@ -56,6 +59,9 @@ export default function ZoneLayers() {
               <div style="font-weight:700;font-size:14px;margin-bottom:4px">${props.name}</div>
               <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:${ZONE_STYLES[props.level].color};margin-bottom:6px">
                 ${LEVEL_LABELS[props.level]}
+              </div>
+              <div style="font-size:11px;color:#66757B;margin-bottom:6px">
+                Índice de prototipo: ${ZONE_RISK_SCORES[props.name]?.toFixed(2) ?? "No disponible"} (estimado)
               </div>
               ${props.rationale ? `<div style="font-size:12px;color:#54656B;line-height:1.4;border-top:1px solid #D5E0E3;padding-top:6px">${props.rationale}</div>` : ""}
             </div>`
