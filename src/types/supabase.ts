@@ -4,21 +4,158 @@ export type Database = {
   public: {
     Tables: {
       users: {
-        Row: { id: string; role: UserRole | null; is_suspended?: boolean; created_at: string; updated_at: string };
-        Insert: { id: string; role?: UserRole | null; is_suspended?: boolean; created_at?: string; updated_at?: string };
-        Update: { id?: string; role?: UserRole | null; is_suspended?: boolean; created_at?: string; updated_at?: string };
+        Row: {
+          id: string;
+          auth_user_id?: string | null;
+          created_by_responsible_id?: string | null;
+          role: UserRole | null;
+          is_suspended?: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          auth_user_id?: string | null;
+          created_by_responsible_id?: string | null;
+          role?: UserRole | null;
+          is_suspended?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          auth_user_id?: string | null;
+          created_by_responsible_id?: string | null;
+          role?: UserRole | null;
+          is_suspended?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
         Relationships: [];
       };
       tutor_profiles: {
-        Row: { user_id: string; specialties: string[]; hourly_rate: number | null; is_verified: boolean };
-        Insert: { user_id: string; specialties?: string[]; hourly_rate?: number | null; is_verified?: boolean };
-        Update: { user_id?: string; specialties?: string[]; hourly_rate?: number | null; is_verified?: boolean };
+        Row: { user_id: string; specialties: string[]; hourly_rate: number | null; is_verified: boolean; background_check_status?: string };
+        Insert: { user_id: string; specialties?: string[]; hourly_rate?: number | null; is_verified?: boolean; background_check_status?: string };
+        Update: { user_id?: string; specialties?: string[]; hourly_rate?: number | null; is_verified?: boolean; background_check_status?: string };
         Relationships: [];
       };
       student_profiles: {
-        Row: { user_id: string; education_level: string | null; goals: string | null; parent_id: string | null };
-        Insert: { user_id: string; education_level?: string | null; goals?: string | null; parent_id?: string | null };
-        Update: { user_id?: string; education_level?: string | null; goals?: string | null; parent_id?: string | null };
+        Row: {
+          user_id: string;
+          education_level: string | null;
+          goals: string | null;
+          parent_id: string | null;
+          full_name: string | null;
+          preferred_name: string | null;
+          birth_date: string | null;
+          city: string | null;
+          contact_phone: string | null;
+          blood_type: string | null;
+          allergies: string | null;
+          medications: string | null;
+          medical_conditions: string | null;
+          support_needs: string | null;
+          emergency_notes: string | null;
+          profile_status: "INCOMPLETE" | "PENDING" | "ACTIVE";
+        };
+        Insert: {
+          user_id: string;
+          education_level?: string | null;
+          goals?: string | null;
+          parent_id?: string | null;
+          full_name?: string | null;
+          preferred_name?: string | null;
+          birth_date?: string | null;
+          city?: string | null;
+          contact_phone?: string | null;
+          blood_type?: string | null;
+          allergies?: string | null;
+          medications?: string | null;
+          medical_conditions?: string | null;
+          support_needs?: string | null;
+          emergency_notes?: string | null;
+          profile_status?: "INCOMPLETE" | "PENDING" | "ACTIVE";
+        };
+        Update: {
+          user_id?: string;
+          education_level?: string | null;
+          goals?: string | null;
+          parent_id?: string | null;
+          full_name?: string | null;
+          preferred_name?: string | null;
+          birth_date?: string | null;
+          city?: string | null;
+          contact_phone?: string | null;
+          blood_type?: string | null;
+          allergies?: string | null;
+          medications?: string | null;
+          medical_conditions?: string | null;
+          support_needs?: string | null;
+          emergency_notes?: string | null;
+          profile_status?: "INCOMPLETE" | "PENDING" | "ACTIVE";
+        };
+        Relationships: [];
+      };
+      assisted_profiles: {
+        Row: {
+          user_id: string;
+          full_name: string | null;
+          preferred_name: string | null;
+          birth_date: string | null;
+          city: string | null;
+          contact_phone: string | null;
+          blood_type: string | null;
+          allergies: string | null;
+          medications: string | null;
+          medical_conditions: string | null;
+          support_needs: string | null;
+          emergency_notes: string | null;
+          communication_preferences: string[];
+          accessibility_needs: string[];
+          mobility_needs: string[];
+          orientation_notes: string | null;
+          profile_status: "INCOMPLETE" | "PENDING" | "ACTIVE";
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          full_name?: string | null;
+          preferred_name?: string | null;
+          birth_date?: string | null;
+          city?: string | null;
+          contact_phone?: string | null;
+          blood_type?: string | null;
+          allergies?: string | null;
+          medications?: string | null;
+          medical_conditions?: string | null;
+          support_needs?: string | null;
+          emergency_notes?: string | null;
+          communication_preferences?: string[];
+          accessibility_needs?: string[];
+          mobility_needs?: string[];
+          orientation_notes?: string | null;
+          profile_status?: "INCOMPLETE" | "PENDING" | "ACTIVE";
+        };
+        Update: {
+          user_id?: string;
+          full_name?: string | null;
+          preferred_name?: string | null;
+          birth_date?: string | null;
+          city?: string | null;
+          contact_phone?: string | null;
+          blood_type?: string | null;
+          allergies?: string | null;
+          medications?: string | null;
+          medical_conditions?: string | null;
+          support_needs?: string | null;
+          emergency_notes?: string | null;
+          communication_preferences?: string[];
+          accessibility_needs?: string[];
+          mobility_needs?: string[];
+          orientation_notes?: string | null;
+          profile_status?: "INCOMPLETE" | "PENDING" | "ACTIVE";
+        };
         Relationships: [];
       };
       parent_profiles: {
@@ -27,9 +164,91 @@ export type Database = {
         Update: { user_id?: string; relationship?: string | null };
         Relationships: [];
       };
+      guardian_relationships: {
+        Row: {
+          id: string;
+          responsible_id: string;
+          dependent_id: string;
+          relationship: string;
+          status: "PENDING" | "ACTIVE" | "PAUSED" | "REVOKED";
+          created_by: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          responsible_id: string;
+          dependent_id: string;
+          relationship: string;
+          status?: "PENDING" | "ACTIVE" | "PAUSED" | "REVOKED";
+          created_by: string;
+        };
+        Update: {
+          relationship?: string;
+          status?: "PENDING" | "ACTIVE" | "PAUSED" | "REVOKED";
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      create_dependent_profile: {
+        Args: {
+          p_dependent_role: string;
+          p_full_name: string;
+          p_relationship: string;
+          p_preferred_name?: string | null;
+          p_birth_date?: string | null;
+          p_city?: string | null;
+          p_contact_phone?: string | null;
+          p_blood_type?: string | null;
+          p_allergies?: string | null;
+          p_medications?: string | null;
+          p_medical_conditions?: string | null;
+          p_support_needs?: string | null;
+          p_emergency_notes?: string | null;
+          p_education_level?: string | null;
+          p_communication_preferences?: string[];
+          p_accessibility_needs?: string[];
+          p_mobility_needs?: string[];
+          p_orientation_notes?: string | null;
+        };
+        Returns: {
+          dependent_id: string;
+          relationship_id: string;
+          role: string;
+          status: string;
+        };
+      };
+      update_dependent_profile: {
+        Args: {
+          p_dependent_id: string;
+          p_full_name: string;
+          p_relationship: string;
+          p_preferred_name?: string | null;
+          p_birth_date?: string | null;
+          p_city?: string | null;
+          p_contact_phone?: string | null;
+          p_blood_type?: string | null;
+          p_allergies?: string | null;
+          p_medications?: string | null;
+          p_medical_conditions?: string | null;
+          p_support_needs?: string | null;
+          p_emergency_notes?: string | null;
+          p_education_level?: string | null;
+          p_communication_preferences?: string[];
+          p_accessibility_needs?: string[];
+          p_mobility_needs?: string[];
+          p_orientation_notes?: string | null;
+        };
+        Returns: {
+          dependent_id: string;
+          relationship_id: string;
+          role: string;
+          status: string;
+        };
+      };
+    };
     Enums: { user_role: UserRole };
     CompositeTypes: Record<string, never>;
   };

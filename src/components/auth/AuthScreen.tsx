@@ -4,15 +4,8 @@ import { FormEvent, useEffect, useState } from "react";
 import { ArrowRight, HeartHandshake, LockKeyhole, Mail, ShieldCheck, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { roleDestinations } from "@/lib/auth/roles";
 import { UserRole } from "@/types";
-
-const destinations: Record<UserRole, string> = {
-  [UserRole.ADMIN]: "/admin/dashboard",
-  [UserRole.TUTOR]: "/tutor/dashboard",
-  [UserRole.STUDENT]: "/student/explore",
-  [UserRole.PARENT]: "/parent/manage",
-  [UserRole.ASSISTED]: "/assisted/profile",
-};
 
 export default function AuthScreen() {
   const router = useRouter();
@@ -26,7 +19,7 @@ export default function AuthScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (role) router.replace(destinations[role]);
+    if (role) router.replace(roleDestinations[role]);
   }, [role, router]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -54,7 +47,7 @@ export default function AuthScreen() {
     const result = await completeOnboarding(selectedRole);
     setIsSubmitting(false);
     if (result.error) return setError(result.error);
-    router.replace(destinations[selectedRole]);
+    router.replace(roleDestinations[selectedRole]);
   }
 
   if (user && !role) {

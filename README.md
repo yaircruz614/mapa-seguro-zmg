@@ -1,196 +1,88 @@
 # Mapa Seguro ZMG
 
-Mapa interactivo de seguridad para la Zona Metropolitana de Guadalajara.
+Aplicación web de cartografía interactiva para explorar puntos de interés y zonas de referencia de seguridad en la Zona Metropolitana de Guadalajara. Algunas referencias internas conservan el nombre `Edunex` por compatibilidad.
 
-El proyecto conserva algunas referencias internas a `EDUNEX` para evitar refactors innecesarios. El nombre visible actual es **Mapa Seguro ZMG**.
+> **Aviso de datos:** la información geográfica y los índices de zonas son datos estáticos de prototipo. Las fuentes enlazadas aún no significan que los datasets estén descargados o integrados. Las manchas visuales no son mediciones oficiales ni predicciones.
 
-## 🏗️ Stack Tecnológico
+## Funcionalidades
 
-| Capa          | Tecnología                     |
-|---------------|--------------------------------|
-| Framework     | Next.js 14 (App Router)        |
-| Lenguaje      | TypeScript                     |
-| Estilos       | Tailwind CSS                   |
-| Mapas         | Leaflet.js + React-Leaflet     |
-| Auth/DB       | Supabase                       |
-| Iconos        | Lucide React                   |
-| Datos geo     | GeoJSON y datos agregados      |
+- Mapa con Leaflet, búsqueda y filtros de puntos de interés y zonas.
+- Geolocalización del navegador y cálculo de rutas con OSRM.
+- Estimaciones aproximadas de viaje como respaldo si falla la tabla de rutas; el trazado de la geometría requiere OSRM.
+- Invitado y autenticación con Supabase.
+- Roles `ADMIN`, `TUTOR`, `STUDENT`, `PARENT` y `ASSISTED`.
+- Panel administrativo, perfiles de estudiante/asistido y herramientas de responsable.
+- Compartición de ubicación con consentimiento, políticas RLS y cambios en tiempo real de Supabase.
 
-## 📁 Estructura del Proyecto
+## Tecnologías
 
-```
-edunex/
-├── src/
-│   ├── app/                    # Pages (App Router)
-│   │   ├── layout.tsx          # Layout raíz + providers
-│   │   ├── page.tsx            # Página principal (mapa)
-│   │   ├── globals.css         # Tailwind + overrides Leaflet
-│   │   ├── login/page.tsx      # Página de login
-│   │   └── profile/page.tsx    # Página de perfil
-│   │
-│   ├── components/             # Componentes React
-│   │   ├── map/                # Todo lo del mapa
-│   │   │   ├── MapRender.tsx   # Componente principal
-│   │   │   ├── TileUpdater.tsx # Cambia tiles dark/light
-│   │   │   ├── ZoneLayers.tsx  # Polígonos GeoJSON
-│   │   │   ├── POIMarkers.tsx  # Marcadores de POI
-│   │   │   ├── UNEMarkers.tsx  # Marcadores de planteles UNE
-│   │   │   ├── MapControls.tsx # Botones (centrar, tema)
-│   │   │   ├── MapInvalidator.tsx # Fix de renderizado
-│   │   │   ├── SearchBar.tsx   # Barra de búsqueda
-│   │   │   ├── ShareSafeLocationButton.tsx # Compartir ubicación
-│   │   │   └── InfoBadge.tsx   # Badge inferior
-│   │   ├── sidebar/
-│   │   │   └── Sidebar.tsx     # Sidebar completo
-│   │   ├── auth/
-│   │   │   └── AuthCard.tsx    # Login/logout card
-│   │   ├── filters/
-│   │   │   ├── ZoneLegend.tsx  # Leyenda zonas
-│   │   │   ├── POIFilters.tsx  # Checkboxes filtros
-│   │   │   └── RoutePlanner.tsx# Navegación segura
-│   │   ├── stats/
-│   │   │   ├── StatsGrid.tsx   # Grid de estadísticas
-│   │   │   └── JudgesKPIBar.tsx# KPI superior del mapa
-│   │   └── ui/
-│   │       ├── LiveDot.tsx     # Indicador animado
-│   │       └── SectionTitle.tsx# Título de sección
-│   │
-│   ├── contexts/               # Estado global (React Context)
-│   │   ├── AuthContext.tsx      # Usuario / sesión
-│   │   └── MapContext.tsx       # Filtros / zonas / búsqueda
-│   │
-│   ├── hooks/                  # Custom hooks
-│   │   ├── useFilteredPOIs.ts  # POI filtrados (reactivo)
-│   │   └── useDashboardStats.ts# Stats del dashboard
-│   │
-│   ├── lib/                    # Utilidades / servicios
-│   │   ├── filtering.ts        # ⭐ LÓGICA DE FILTRADO
-│   │   └── supabase/
-│   │       ├── client.ts       # Cliente browser
-│   │       └── server.ts       # Cliente server
-│   │
-│   ├── data/                   # Datos mock
-│   │   ├── zones.geojson.ts    # Polígonos de zonas
-│   │   ├── poi.ts              # Puntos de interés
-│   │   └── une.ts              # Planteles UNE
-│   │
-│   ├── types/                  # TypeScript types
-│   │   └── index.ts            # Todos los tipos
-│   │
-│   └── constants/              # Valores inmutables
-│       ├── map.ts              # Centro, zoom, estilos
-│       └── filters.ts          # Config de filtros
-│
-├── public/                     # Assets estáticos
-├── tailwind.config.ts
-├── tsconfig.json
-├── next.config.js
-├── postcss.config.js
-├── package.json
-├── .env.local                  # ⚠️ Solo local; nunca subirlo a Git
-└── .gitignore
-```
+Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS, Leaflet/React-Leaflet, Supabase y Lucide React.
 
-## 🚀 Instalación
+## Inicio rápido
 
-```bash
-# 1. Instalar dependencias
+Requisitos: Node.js compatible con Next.js 14 y npm.
+
+```powershell
 npm install
-
-# 2. Configurar Supabase para habilitar registro e inicio de sesión
-#    Copia .env.example a .env.local y completa sus valores
-
-# 3. Arrancar en desarrollo
+Copy-Item .env.example .env.local
+# Completa las variables públicas de Supabase en .env.local si usarás autenticación
 npm run dev
-
-# 4. Abrir en el navegador
-#    http://localhost:3000
 ```
 
-## 🧭 Estado actual
+La aplicación de desarrollo queda normalmente en `http://localhost:3000`. Sin Supabase configurado, se puede usar el modo invitado; las funciones autenticadas necesitan variables y esquema válidos.
 
-- Mapa interactivo con Leaflet y React-Leaflet.
-- Modo invitado y autenticación con Supabase.
-- Roles `ADMIN`, `TUTOR`, `STUDENT` y `PARENT`.
-- Panel administrativo protegido en `/admin/dashboard`.
-- Filtros de POI, zonas, búsqueda, geolocalización y rutas.
-- Datos de seguridad actualmente estáticos y de prototipo.
-- Las fuentes oficiales y las manchas dinámicas están documentadas como siguiente fase; todavía no deben presentarse como datos en tiempo real.
-
-## ⭐ Dónde programar TU lógica
-
-El archivo clave es **`src/lib/filtering.ts`**. Ahí está la función
-`filterPOIs()` que decide qué marcadores se muestran según:
-
-1. Los checkboxes activos
-2. El perfil del usuario (edad, género)
-3. El texto de búsqueda
-
-Busca el bloque marcado con `AGREGA TU LÓGICA PERSONALIZADA AQUÍ`.
-
-## 🔐 Autenticación y modo invitado
-
-La pantalla inicial ofrece registro/inicio de sesión y continuar como invitado. El invitado entra directamente al mapa actual, filtros, rutas y estadísticas. El botón **Salir** del sidebar termina la sesión y devuelve a la bienvenida.
-
-Para habilitar cuentas:
-
-1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. En **Authentication → Providers**, habilita **Email**.
-3. Copia `.env.example` a `.env.local` y completa la URL y la clave pública anon.
-4. Reinicia el servidor después de cambiar variables de entorno.
+Variables para cliente y middleware:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-clave-anon-publica
 ```
 
-Nunca uses la `service_role` en el navegador ni la subas al repositorio. Sin estas variables, el modo invitado sigue funcionando y las acciones de cuenta se deshabilitan con un mensaje claro.
+El panel administrativo requiere además `SUPABASE_SERVICE_ROLE_KEY` en el entorno del servidor. Nunca publiques esta clave ni uses el prefijo `NEXT_PUBLIC_` para ella.
 
-### Perfiles y roles
+## Rutas principales
 
-Después del registro básico, el onboarding solicita un perfil: **Tutor**, **Estudiante** o **Padre / Tutor Legal**. La migración `supabase/migrations/202609210001_profiles_rbac.sql` crea `public.users`, los perfiles satélite, el trigger de alta desde `auth.users` y las políticas RLS. Ejecútala en el SQL Editor de Supabase antes de probar cuentas reales.
+| Ruta | Área |
+|---|---|
+| `/` | Bienvenida y mapa |
+| `/admin/dashboard` | Administración |
+| `/tutor/dashboard` | Panel de tutor |
+| `/student/explore` | Perfil de estudiante |
+| `/parent/manage` | Herramientas de responsable |
+| `/assisted/profile` | Perfil asistido |
+| `/auth/callback` | Retorno de autenticación |
 
-Los destinos son `/tutor/dashboard`, `/student/explore` y `/parent/manage`. El middleware valida la sesión y el rol antes de permitir cada grupo de rutas; un usuario sin rol vuelve al flujo de onboarding.
+El middleware valida sesión y permisos para rutas privadas. El destino predeterminado del rol `TUTOR` está configurado como `/parent/manage`.
 
-Para activar el panel administrativo, agrega `SUPABASE_SERVICE_ROLE_KEY` únicamente en `.env.local` del servidor. Nunca la uses con prefijo `NEXT_PUBLIC_` ni la expongas al navegador. Ejecuta las migraciones de `supabase/migrations/` en el orden indicado por sus comentarios y asigna el rol `ADMIN` a una cuenta existente de Supabase Auth. No dependas de credenciales de ejemplo dentro del repositorio.
+## Datos actuales
 
-## ✅ Auditoría local
+| Conjunto | Cantidad |
+|---|---:|
+| Puntos de interés | 314 en 11 categorías |
+| Zonas | 56 (14 `safe`, 34 `caution`, 8 `critical`) |
+| Planteles UNE | 12 |
 
-```bash
-npm run typecheck
+Los datos están en `src/data/`. El catálogo de fuentes en `src/data/security-sources.ts` contiene referencias; no implementa descarga automática. Las manchas se generan desde las geometrías e índices estáticos del prototipo.
+
+## Migraciones
+
+Las migraciones están bajo `supabase/migrations/`. Aplicarlas en un entorno de prueba de acuerdo con sus comentarios y dependencias; `202609210002a_add_admin_role.sql` debe ejecutarse antes de `202609210002_admin_rbac.sql`. No asignes roles ni apliques cambios de esquema en producción sin revisar políticas RLS y credenciales.
+
+## Comandos
+
+```powershell
 npm run lint
+npm run typecheck
 npm run build
 ```
 
-El proyecto no incluye todavía un runner de pruebas automatizadas; la validación manual debe cubrir registro, confirmación de correo, inicio de sesión, persistencia, cierre de sesión, sesión expirada y entrada como invitado.
+No se encontró una suite automatizada de pruebas configurada en `package.json`. Antes de desplegar, valida los flujos de Supabase, autorización por rol, ubicación compartida y manejo de errores de OSRM.
 
-## 📍 POI incluidos
+## Documentación
 
-- 🏥 Hospitales (Civil, General de Occidente, Ángeles, Cruz Roja)
-- 🚔 Comisarías (Zapopan, GDL Centro)
-- ⚖️ Centro de Justicia para Mujeres
-- 🟣 Puntos Púrpura (Tren Ligero, Ávila Camacho)
-- 🎓 Módulos Universitarios (CUCEI, CUAAD)
-- 🆘 Tótems C5 (Chapultepec, Vallarta)
-- 🛤️ Senderos Seguros (Chapultepec, Paseo Alcalde)
-
-## 🏫 Planteles UNE incluidos
-
-- Dataset activo en `src/data/une.ts`
-- Total actual: **12 planteles**
-- Incluye **UNE Zapopan Centro**
-
-## 🎨 Identidad visual
-
-- Nombre visible del producto: **Mapa Seguro ZMG**
-- Referencias internas heredadas: **EDUNEX**, conservadas por compatibilidad
-- Paleta base aplicada: **#0F172A** + escalas semánticas (`surface1`, `surface2`, `surface3`)
-- Tipografía display selectiva para títulos: **EngraversGothicBT**
-
-## 📚 Documentación
-
-- [DOCUMENTACION_TECNICA.md](DOCUMENTACION_TECNICA.md): arquitectura, tecnologías y funcionamiento.
-- [DATASET_METADATA.md](DATASET_METADATA.md): inventario, modelo de riesgo y limitaciones del dataset actual.
-- [FUENTES_Y_METODOLOGIA.md](FUENTES_Y_METODOLOGIA.md): reglas para incorporar datos oficiales y agregados.
-- [HISTORIAL_ACTUALIZACIONES.md](HISTORIAL_ACTUALIZACIONES.md): cambios realizados, validaciones y pendientes.
+- [DOCUMENTACION_TECNICA.md](DOCUMENTACION_TECNICA.md): arquitectura, rutas, autenticación, datos, migraciones y validación.
+- [ANALISIS_PROYECTO.md](ANALISIS_PROYECTO.md): estado, madurez, riesgos y prioridades.
+- [DATASET_METADATA.md](DATASET_METADATA.md): inventario, índices, cobertura y limitaciones.
+- [FUENTES_Y_METODOLOGIA.md](FUENTES_Y_METODOLOGIA.md): referencias, proveniencia y proceso propuesto para integrar datos.
+- [HISTORIAL_ACTUALIZACIONES.md](HISTORIAL_ACTUALIZACIONES.md): hitos contrastados y cambios documentales.
 

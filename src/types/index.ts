@@ -58,6 +58,25 @@ export interface ParentProfile {
   relationship: string | null;
 }
 
+export interface AssistedProfile {
+  fullName?: string | null;
+  preferredName?: string | null;
+  birthDate?: string | null;
+  city?: string | null;
+  contactPhone?: string | null;
+  bloodType?: string | null;
+  allergies?: string | null;
+  medications?: string | null;
+  medicalConditions?: string | null;
+  supportNeeds?: string | null;
+  emergencyNotes?: string | null;
+  communicationPreferences?: string[];
+  accessibilityNeeds?: string[];
+  mobilityNeeds?: string[];
+  orientationNotes?: string | null;
+  profileStatus?: "INCOMPLETE" | "PENDING" | "ACTIVE";
+}
+
 // ── Punto de Interés ──
 export interface PointOfInterest {
   id: number;

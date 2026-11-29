@@ -1,7 +1,7 @@
 # DATASET_METADATA.md — Mapa Seguro ZMG
 
 > Documento de proveniencia, metodología y clasificación del dataset geoespacial ampliado.  
-> Fecha de creación: junio 2025 · Última actualización documental: septiembre 2026 · Versión: 2.2
+> Fecha de creación: junio 2025 · Última actualización documental: 25 de noviembre de 2026 · Versión: 2.4
 
 > Importante: este documento describe un dataset de prototipo. Las fuentes institucionales listadas como referencia deben validarse y registrarse con URL, fecha de consulta y evidencia antes de usarse como actualización automática.
 
@@ -11,7 +11,7 @@
 
 | Categoría | Cantidad | Archivo |
 |-----------|----------|---------|
-| Puntos de Interés (POI) | **264** | `src/data/poi.ts` |
+| Puntos de Interés (POI) | **314** | `src/data/poi.ts` |
 | Zonas de Seguridad | **56** | `src/data/zones.geojson.ts` |
 | Planteles UNE | **12** | `src/data/une.ts` |
 | Tipos de POI | **11** | `src/types/index.ts` |
@@ -76,6 +76,8 @@ $$R = 0.35 \cdot I_{delictiva} + 0.25 \cdot I_{iluminacion} + 0.20 \cdot I_{dens
 
 Donde cada indicador $I$ se normaliza en el rango $[0, 1]$.
 
+**Alcance de la fórmula:** es un modelo conceptual documentado, no una operación actualmente calculada con variables observadas. En el código activo, `src/data/zone-risk-scores.ts` contiene valores `R` estáticos de prototipo; no se descargan ni combinan automáticamente los indicadores de la tabla.
+
 ### 3.2 Indicadores
 
 | Indicador | Peso | Descripción | Fuente referencial |
@@ -98,9 +100,9 @@ Donde cada indicador $I$ se normaliza en el rango $[0, 1]$.
 
 | Nivel | Zonas | % |
 |-------|-------|---|
-| `safe` | 18 | 32.1% |
-| `caution` | 28 | 50.0% |
-| `critical` | 10 | 17.9% |
+| `safe` | 14 | 25.0% |
+| `caution` | 34 | 60.7% |
+| `critical` | 8 | 14.3% |
 | **Total** | **56** | 100% |
 
 ---
@@ -143,13 +145,13 @@ Donde cada indicador $I$ se normaliza en el rango $[0, 1]$.
 3. **Clasificación de nivel**: Asignación de `safe`/`caution`/`critical` según el entorno de la zona donde se ubica el POI
 4. **Validación**: Verificación contra mapas públicos y directorios institucionales
 5. **Polígonos históricos**: Aproximaciones rectangulares que cubren colonias/sectores reconocidos
-6. **Manchas provisionales**: Geometrías orgánicas fijas, generadas en coordenadas WGS84 a partir de la extensión de cada zona y su índice `R` documentado. La forma es reproducible y permanece anclada al territorio al cambiar el zoom; no representa mediciones oficiales.
+6. **Manchas provisionales**: `src/components/map/RiskHeatmapLayer.tsx` genera polígonos deterministas de 32 vértices desde el centro y extensión de cada zona, con forma basada en el nombre y nivel visual influido por el índice `R`. Son una capa ilustrativa, no mediciones oficiales ni interpolación espacial de eventos.
 
 ### 5.3 Integración provisional de fuentes
 
-Las fuentes investigadas están registradas en `src/data/security-sources.ts`. Se incorporaron enlaces para incidencia delictiva (SESNSP e IIEG/Fiscalía), unidades territoriales (INEGI), actividad urbana (DENUE), territorio metropolitano (IMEPLAN), percepción (ENSU), movilidad (SITEUR) y alumbrado público municipal.
+Las referencias investigadas están registradas en `src/data/security-sources.ts` y también se presentan mediante `src/components/filters/SecurityDataStatus.tsx`. El catálogo incluye SESNSP, IIEG/Fiscalía, IMEPLAN, INEGI/AGEB, DENUE, ENSU, SITEUR y alumbrado público de Guadalajara.
 
-La aplicación no descarga automáticamente esas fuentes ni las presenta como si ya estuvieran integradas. Hasta que exista un archivo verificable con eventos georreferenciados, las manchas se calculan únicamente a partir de los índices `R` existentes en el dataset de prototipo.
+La etiqueta `available` del catálogo significa que se registró un enlace de referencia; **no** confirma que el conjunto de datos se haya descargado, validado o integrado. La aplicación no descarga automáticamente esas fuentes. Las manchas se generan únicamente desde geometrías e índices `R` del prototipo.
 
 ### 5.4 Clasificación de datos de la visualización
 
@@ -160,7 +162,7 @@ La aplicación no descarga automáticamente esas fuentes ni las presenta como si
 | `derivado` | Resultado calculado a partir de datos existentes |
 | `datos_insuficientes` | No hay cobertura suficiente para calcular una intensidad confiable |
 
-La visualización visible actual es `derivada`: cada zona tiene una mancha orgánica y un halo calculados desde su geometría e índice `R`. No debe interpretarse como una medición de delitos, iluminación o patrullaje.
+La visualización visible actual es `derivada`: cada zona elegible tiene una mancha orgánica y un halo calculados desde su geometría, nivel e índice `R` estático. No debe interpretarse como una medición de delitos, iluminación, patrullaje ni como predicción.
 
 ### 5.5 Limitaciones
 
@@ -170,7 +172,7 @@ La visualización visible actual es `derivada`: cada zona tiene una mancha orgá
 - Los datos representan un **snapshot estático** y no se actualizan en tiempo real
 - Municipios periféricos (Juanacatlán, Ixtlahuacán, Zapotlanejo) tienen **cobertura mínima**
 - La visualización de manchas usa los valores `R` documentados en `src/data/zone-risk-scores.ts` como una **aproximación visual de prototipo**. No representa una medición oficial ni una interpolación estadística real; debe sustituirse cuando existan datos georreferenciados validados.
-- Las fuentes investigadas y su estado de integración se registran en `src/data/security-sources.ts`. Las fuentes oficiales de incidencia, territorio, percepción y movilidad están enlazadas; el alumbrado metropolitano homogéneo y los eventos georreferenciados siguen pendientes.
+- Las nueve referencias y su estado de catálogo se registran en `src/data/security-sources.ts`; `available` no significa que exista integración de datos. El alumbrado metropolitano homogéneo y los eventos georreferenciados siguen pendientes.
 - No existe todavía una frecuencia pública, homogénea y georreferenciada de patrullaje para los nueve municipios; por tanto, ese indicador no se inventa ni se incorpora al índice.
 
 ---
@@ -192,7 +194,8 @@ La visualización visible actual es `derivada`: cada zona tiene una mancha orgá
 | 2.0 | junio 2025 | Expansión masiva — 264 POI, 56 zonas, 4 nuevos tipos, modelo de riesgo |
 | 2.1 | marzo 2026 | Actualización EDUNEX, integración y ajuste de dataset UNE (12 planteles, incluido Zapopan Centro) |
 | 2.2 | septiembre 2026 | Actualización documental: nombre visible Mapa Seguro ZMG y separación entre datos de prototipo y fuentes pendientes de validación |
-| 2.3 | noviembre 2026 | Superficie provisional interpolada sin rectángulos visibles, registro ampliado de fuentes y clasificación de datos derivados |
+| 2.3 | noviembre 2026 | Capa provisional de manchas y halos, registro de fuentes de referencia y clasificación de datos derivados |
+| 2.4 | noviembre 2026 | Revisión documental contra el código; corrección a 314 POI y distribución real por nivel de 56 zonas; aclaración de que el modelo `R` y las manchas no son cálculos estadísticos ni datos oficiales integrados |
 
 ---
 

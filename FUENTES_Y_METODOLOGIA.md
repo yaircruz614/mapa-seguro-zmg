@@ -1,115 +1,88 @@
-# Fuentes y metodología - Mapa Seguro ZMG
+# Fuentes y metodología — Mapa Seguro ZMG
 
-## Propósito
+**Revisión:** 25 de noviembre de 2026
+**Principio:** distinguir con claridad los datos que la aplicación muestra de las fuentes que solo se han identificado para una posible integración.
 
-Este documento define cómo se incorporará información de seguridad al mapa. Su objetivo es evitar datos inventados, fuentes no verificadas y visualizaciones que puedan interpretarse como evidencia exacta de un delito.
+## 1. Estado actual de las fuentes
 
-## Fuentes permitidas
+La aplicación presenta un catálogo de nueve referencias en `src/data/security-sources.ts`. El estado `available` del código indica que se registró un enlace utilizable como referencia; no significa que el recurso se haya descargado, validado o incorporado al mapa.
 
-Se priorizan fuentes públicas, institucionales y documentadas:
+| Fuente catalogada | Uso previsto | Estado en el catálogo | Alcance / advertencia |
+|---|---|---|---|
+| SESNSP — incidencia delictiva | Estadística de delitos del fuero común | `available` | Datos agregados; la URL es la página de datos abiertos |
+| IIEG Jalisco / Fiscalía | Series municipales por delito y periodo | `available` | Revisar metodología, fecha y unidad territorial de cada archivo |
+| IMEPLAN — ZOOM Metropolitano | Capas territoriales y contexto metropolitano | `available` | Verificar metadatos y licencia de cada capa |
+| INEGI — Marco Geoestadístico / AGEB | Unidades y límites para agregación | `pending` | No asumir incorporación por estar listado |
+| INEGI — DENUE | Contexto de establecimientos y servicios | `available` | No es una fuente de criminalidad |
+| INEGI / IIEG — ENSU | Percepción de seguridad | `available` | Percepción no equivale a incidencia registrada |
+| SITEUR — Mi Macro | Contexto de movilidad y estaciones | `available` | Confirmar licencia y vigencia espacial |
+| Gobierno de Guadalajara — alumbrado | Referencia para reportes de alumbrado | `pending` | No hay dataset metropolitano homogéneo identificado |
+| SITEUR — transporte público | Estaciones, corredores y conectividad | `available` | Evitar contar dos veces referencias relacionadas |
 
-- Gobierno del Estado de Jalisco.
-- Fiscalía del Estado de Jalisco.
-- Secretaría de Seguridad de Jalisco.
-- Sistema Nacional de Seguridad Pública (SESNSP).
-- INEGI.
-- IIEG Jalisco.
-- Gobiernos municipales de Guadalajara, Zapopan, Tlaquepaque, Tonalá y Tlajomulco.
-- C5, solo cuando publique datos abiertos verificables.
-- SITEUR y organismos oficiales de transporte para infraestructura relacionada.
-- Directorios institucionales de salud y atención a emergencias.
-- OpenStreetMap como fuente cartográfica colaborativa y de validación, respetando su licencia ODbL.
+Las URLs exactas, organización, cobertura y propósito declarados en la aplicación se mantienen en `src/data/security-sources.ts`. Son referencias de investigación, no una bibliografía de conjuntos de datos ya integrados.
 
-## Fuentes no permitidas como fuente principal
+## 2. Proveniencia del dataset activo
 
-- Redes sociales.
-- Blogs sin metodología.
-- Sitios anónimos.
-- Capturas sin URL o fecha.
-- Datos privados o filtrados.
-- Coordenadas exactas de víctimas o incidentes sensibles.
-- Información sin cobertura geográfica o temporal comprobable.
+Los POI se mantienen estáticamente en `src/data/poi.ts`, las zonas en `src/data/zones.geojson.ts`, los planteles en `src/data/une.ts` y los valores `R` en `src/data/zone-risk-scores.ts`. El código de POI menciona INEGI, OpenStreetMap y directorios municipales/sanitarios como referencias generales, pero no conserva una ficha de proveniencia individual por registro.
 
-Una fuente puede servir como pista de investigación, pero no debe alimentar el mapa hasta ser validada.
+Inventario de código comprobado:
 
-## Registro obligatorio por fuente
+- 314 POI, 11 categorías.
+- 56 zonas: 14 `safe`, 34 `caution` y 8 `critical`.
+- 12 planteles UNE.
+- 56 puntuaciones/entradas `R` de prototipo para representar las zonas.
 
-Cada dataset incorporado debe registrar:
+Las fuentes oficiales no se descargan automáticamente. No se encontró un pipeline de adquisición, limpieza y publicación de datos ni un dataset de incidentes georreferenciados integrado. Por ello, no se debe atribuir a los POI o a las manchas una actualización en tiempo real.
 
-| Campo | Descripción |
+## 3. Metodología actualmente implementada
+
+1. Los POI, las zonas y sus niveles se cargan desde módulos estáticos de TypeScript.
+2. Los filtros y la búsqueda operan sobre esos datos locales.
+3. La capa de manchas obtiene la geometría y el nivel de cada zona, consulta su valor `R` en `zone-risk-scores.ts` y crea polígonos deterministas de 32 vértices.
+4. El nombre de la zona sirve como semilla para la forma visual; la intensidad del relleno depende del valor `R`.
+5. La forma resultante es una representación visual de prototipo anclada a la zona. No es interpolación, densidad de delitos, medición de iluminación ni inferencia estadística.
+6. El documento de dataset contiene una fórmula conceptual de riesgo, pero el código revisado asigna puntuaciones estáticas y no implementa esa fórmula a partir de variables observadas.
+
+La interfaz muestra el aviso **“Datos provisionales”** y permite consultar el catálogo de fuentes. Esta advertencia debe conservarse mientras los indicadores no se sustituyan por datos reproducibles y validados.
+
+## 4. Metodología propuesta para incorporar datos
+
+Antes de integrar un conjunto:
+
+1. Obtener la URL específica del archivo o API desde la institución responsable; no citar únicamente la página principal.
+2. Registrar fecha de acceso y publicación, periodo, formato, licencia, versión, cobertura geográfica y unidad de análisis.
+3. Guardar una copia reproducible o identificar su checksum/versionado, sin incluir secretos ni datos personales.
+4. Validar esquema, duplicados, valores faltantes, coordenadas y sistema de referencia (convertir explícitamente a WGS84/EPSG:4326 cuando aplique).
+5. Normalizar categorías y nombres de municipios; conservar las reglas de transformación y los registros descartados.
+6. Alinear periodos y denominadores antes de comparar tasas. No mezclar conteos, tasas y percepción sin explicarlo.
+7. Agregar espacialmente en unidades adecuadas y evaluar el riesgo de reidentificación antes de publicar.
+8. Contrastar con una segunda fuente cuando sea factible, documentando discrepancias y sesgos.
+9. Calcular indicadores con una metodología revisable, normalización, pesos y umbrales publicados. No usar pesos o umbrales sin justificación.
+10. Validar resultados, cobertura y cambios; actualizar `DATASET_METADATA.md` y `HISTORIAL_ACTUALIZACIONES.md`.
+
+## 5. Ficha obligatoria por recurso incorporado
+
+| Campo | Contenido |
 |---|---|
-| `source_name` | Nombre de la institución o conjunto de datos |
-| `source_url` | URL exacta del recurso consultado |
-| `accessed_at` | Fecha de consulta |
-| `published_at` | Fecha de publicación, si existe |
-| `coverage_period` | Periodo que cubren los datos |
-| `format` | CSV, JSON, GeoJSON, XLSX u otro |
-| `license` | Licencia o condiciones de uso |
-| `geographic_coverage` | Municipios o zonas cubiertas |
-| `transformation` | Limpieza, agregación y conversiones aplicadas |
-| `confidence` | Alta, media o baja, con justificación |
-| `limitations` | Sesgos, faltantes y restricciones conocidas |
+| Institución y nombre del recurso | Nombre verificable |
+| URL directa y fecha de consulta | Enlace al recurso y fecha |
+| Fecha de publicación / versión | Si la fuente la proporciona |
+| Periodo y cobertura | Temporal, territorial y población/unidad |
+| Formato y sistema de coordenadas | Incluye EPSG o ausencia de georreferencia |
+| Licencia y restricciones | Términos de reutilización y atribución |
+| Transformación | Limpieza, filtros, agregación y cálculo reproducibles |
+| Calidad / confianza | Justificación y validaciones |
+| Limitaciones | Faltantes, subregistro, sesgos y cambios metodológicos |
 
-## Flujo de incorporación
+## 6. Privacidad, seguridad y comunicación
 
-1. Localizar el recurso en el sitio oficial.
-2. Registrar URL, institución, fecha y periodo cubierto.
-3. Descargar una copia de trabajo sin subir secretos al repositorio.
-4. Validar el formato y el sistema de coordenadas.
-5. Eliminar duplicados y registros incompletos.
-6. Normalizar categorías y nombres de municipios.
-7. Agregar espacialmente los datos para proteger la privacidad.
-8. Comparar contra una segunda fuente cuando sea posible.
-9. Registrar la transformación aplicada.
-10. Generar una versión reproducible del dataset.
-11. Validar visualmente el resultado en el mapa.
-12. Actualizar `DATASET_METADATA.md` y `HISTORIAL_ACTUALIZACIONES.md`.
+- No mostrar ubicación exacta de víctimas, incidentes sensibles ni personas.
+- Tratar coordenadas de ubicación compartida como datos personales sensibles: requerir consentimiento comprensible, limitar quién consulta, facilitar pausa/revocación y definir retención.
+- Evitar que una zona o comunidad se etiquete como intrínsecamente peligrosa.
+- Diferenciar claramente incidencia registrada, percepción, oferta de servicios y estimaciones.
+- Incluir fecha, periodo, fuente y advertencias en cada indicador publicado; no presentar el prototipo como asesoría de emergencia.
+- Mantener credenciales y archivos locales de entorno fuera del repositorio. Documentar solo nombres y propósito de variables, nunca sus valores.
 
-## Privacidad y seguridad
+## 7. Reglas de publicación
 
-El mapa no debe mostrar la ubicación exacta de personas, víctimas o incidentes sensibles. Los datos deben agregarse a una zona, celda o radio de privacidad antes de mostrarse.
-
-La visualización representa concentración agregada de reportes o disponibilidad de servicios. No debe afirmar que una persona o colonia es peligrosa por sí misma.
-
-## Manchas dinámicas
-
-La sustitución de los polígonos rectangulares actuales se realizará después de validar los datos. La primera opción recomendada es generar polígonos GeoJSON agregados o celdas hexagonales recortadas a la Zona Metropolitana de Guadalajara.
-
-Cada área visual debe incluir, cuando sea posible:
-
-- Nivel de riesgo.
-- Fecha de actualización.
-- Fuente utilizada.
-- Periodo de los datos.
-- Nivel de confianza.
-
-Los colores deben conservar una interpretación estable:
-
-- Verde: menor concentración relativa o mayor disponibilidad de apoyo.
-- Amarillo: concentración intermedia o información insuficiente.
-- Rojo: mayor concentración relativa según el indicador documentado.
-
-Los colores no deben presentarse como una clasificación absoluta de seguridad sin metodología.
-
-## Estado actual
-
-- Los datos actuales del proyecto son un snapshot de prototipo.
-- Las zonas actuales son polígonos simplificados.
-- No existe todavía un proceso automático de actualización desde fuentes oficiales.
-- Las fuentes institucionales de este documento son candidatos permitidos, no evidencia de que ya se hayan descargado o integrado.
-- Las manchas dinámicas están planificadas, pero todavía no forman parte del dataset activo.
-
-## Criterios para aceptar una actualización
-
-Una actualización no debe publicarse si:
-
-- No tiene fuente y fecha de consulta.
-- Mezcla periodos incompatibles sin documentarlo.
-- Usa coordenadas privadas o demasiado precisas.
-- No se puede reproducir el proceso de limpieza.
-- Cambia significativamente la cobertura sin advertirlo.
-- Sustituye datos válidos cuando la fuente está incompleta.
-
-## Variables sensibles
-
-Las claves API, tokens, credenciales y archivos `.env.local` deben permanecer fuera del repositorio. Solo se documentan sus nombres y propósito, nunca sus valores.
+No publicar una actualización si no se puede reproducir, si carece de fuente/fecha/licencia, si mezcla periodos incompatibles sin justificación, si expone ubicaciones identificables o si cambia la cobertura sin advertencia. Una fuente listada o enlazada no constituye por sí misma evidencia de datos actualizados.
