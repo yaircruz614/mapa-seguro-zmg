@@ -1,10 +1,11 @@
 // ══════════════════════════════════════════════
-//  src/lib/dependents.ts — Validación, autorización y acceso a perfiles dependientes
+//  src/lib/dependents.ts — Validación, vinculación, confirmación y acceso a perfiles dependientes
 // ══════════════════════════════════════════════
 
 export type DependentCategory = "STUDENT" | "ASSISTED";
 export type ResponsibleRole = "PARENT" | "TUTOR";
 export type RelationshipStatus = "PENDING" | "ACTIVE" | "PAUSED" | "REVOKED" | "REJECTED" | "EXPIRED";
+export type ProfileConfirmationStatus = "INCOMPLETE" | "PENDING" | "ACTIVE";
 
 export const BLOOD_TYPE_OPTIONS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const;
 
@@ -60,6 +61,25 @@ export interface DependentFormValues {
   orientationNotes: string;
 }
 
+export interface DependentSelfProfileInput {
+  category: DependentCategory;
+  fullName: string;
+  preferredName: string;
+  birthDate: string;
+  city: string;
+  contactPhone: string;
+  bloodType: string;
+  allergies: string;
+  medications: string;
+  medicalConditions: string;
+  supportNeeds: string;
+  emergencyNotes: string;
+  communicationPreferences?: string[];
+  accessibilityNeeds?: string[];
+  mobilityNeeds?: string[];
+  orientationNotes?: string;
+}
+
 export interface NormalizedDependentPayload {
   category: DependentCategory;
   fullName: string;
@@ -105,7 +125,9 @@ export interface DependentRecord {
   accessibilityNeeds: string[];
   mobilityNeeds: string[];
   orientationNotes: string;
-  profileStatus: "INCOMPLETE" | "PENDING" | "ACTIVE";
+  profileStatus: ProfileConfirmationStatus;
+  confirmedAt: string | null;
+  requiresConfirmation: boolean;
 }
 
 export interface DependentMutationData {
@@ -113,6 +135,12 @@ export interface DependentMutationData {
   relationshipId: string;
   role: DependentCategory;
   status: RelationshipStatus;
+  profileStatus: ProfileConfirmationStatus;
+}
+
+export interface DependentLinkCodeData {
+  code: string;
+  expiresAt: string;
 }
 
 export interface DependentOperationResult<T> {
@@ -142,6 +170,10 @@ export interface DependentSupabaseClient {
   };
   from(table: string): {
     select(columns: string): FilterBuilderLike;
+    upsert?: (
+      values: Record<string, unknown>,
+      options?: { onConflict?: string }
+    ) => PromiseLike<{ error: QueryErrorLike | null }>;
   };
   rpc(
     fn: string,
@@ -181,6 +213,10 @@ export function isAuthorizedResponsibleRole(role: unknown): role is ResponsibleR
 
 export function isDependentCategory(value: unknown): value is DependentCategory {
   return value === "STUDENT" || value === "ASSISTED";
+}
+
+export function normalizeLinkCode(rawCode: string | null | undefined): string {
+  return (rawCode ?? "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
 }
 
 export function getDependentCategoryLabel(category: DependentCategory | null): string {
@@ -345,6 +381,220 @@ export function validateDependentInput(
   };
 }
 
+export async function saveOwnDependentProfileForSession(
+  client: DependentSupabaseClient,
+  input: DependentSelfProfileInput,
+  referenceDate: Date = new Date()
+): Promise<DependentOperationResult<{ profileStatus: ProfileConfirmationStatus }>> {
+  const { data: authData, error: authError } = await client.auth.getUser();
+  const userId = authData?.user?.id;
+  if (authError || !userId) {
+    return { data: null, error: "Tu sesión expiró o no es válida. Inicia sesión nuevamente." };
+  }
+
+  const { data: userRow, error: userError } = await client
+    .from("users")
+    .select("id, role, is_suspended")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (userError || !userRow || userRow.is_suspended === true || userRow.role !== input.category) {
+    return { data: null, error: "No tienes autorización para guardar este perfil." };
+  }
+
+  const validation = validateDependentInput(
+    {
+      category: input.category,
+      fullName: input.fullName,
+      preferredName: input.preferredName,
+      relationship: "Autocaptura",
+      birthDate: input.birthDate,
+      city: input.city,
+      contactPhone: input.contactPhone,
+      bloodType: input.bloodType,
+      allergies: input.allergies,
+      medications: input.medications,
+      medicalConditions: input.medicalConditions,
+      supportNeeds: input.supportNeeds,
+      emergencyNotes: input.emergencyNotes,
+      educationLevel: "",
+      communicationPreferences: input.communicationPreferences ?? [],
+      accessibilityNeeds: input.accessibilityNeeds ?? [],
+      mobilityNeeds: input.mobilityNeeds ?? [],
+      orientationNotes: input.orientationNotes ?? "",
+    },
+    referenceDate
+  );
+
+  if (!validation.valid) {
+    return { data: null, error: validation.error };
+  }
+
+  const payload = validation.normalized;
+  const tableName = payload.category === "STUDENT" ? "student_profiles" : "assisted_profiles";
+  const tableApi = client.from(tableName);
+  if (!tableApi.upsert) {
+    return { data: null, error: "Operación de escritura no disponible en el cliente." };
+  }
+
+  const values: Record<string, unknown> =
+    payload.category === "STUDENT"
+      ? {
+          user_id: userId,
+          full_name: payload.fullName,
+          preferred_name: payload.preferredName,
+          birth_date: payload.birthDate,
+          city: payload.city,
+          contact_phone: payload.contactPhone,
+          blood_type: payload.bloodType,
+          allergies: payload.allergies,
+          medications: payload.medications,
+          medical_conditions: payload.medicalConditions,
+          support_needs: payload.supportNeeds,
+          emergency_notes: payload.emergencyNotes,
+          profile_status: "PENDING",
+        }
+      : {
+          user_id: userId,
+          full_name: payload.fullName,
+          preferred_name: payload.preferredName,
+          birth_date: payload.birthDate,
+          city: payload.city,
+          contact_phone: payload.contactPhone,
+          blood_type: payload.bloodType,
+          allergies: payload.allergies,
+          medications: payload.medications,
+          medical_conditions: payload.medicalConditions,
+          support_needs: payload.supportNeeds,
+          emergency_notes: payload.emergencyNotes,
+          communication_preferences: payload.communicationPreferences,
+          accessibility_needs: payload.accessibilityNeeds,
+          mobility_needs: payload.mobilityNeeds,
+          orientation_notes: payload.orientationNotes,
+          profile_status: "PENDING",
+        };
+
+  const { error: saveError } = await tableApi.upsert(values, { onConflict: "user_id" });
+  if (saveError) {
+    return { data: null, error: "No se pudo guardar tu perfil. Inténtalo nuevamente." };
+  }
+
+  return { data: { profileStatus: "PENDING" }, error: null };
+}
+
+export async function generateDependentLinkCodeForSession(
+  client: DependentSupabaseClient
+): Promise<DependentOperationResult<DependentLinkCodeData>> {
+  const { data: authData, error: authError } = await client.auth.getUser();
+  const userId = authData?.user?.id;
+  if (authError || !userId) {
+    return { data: null, error: "Debes iniciar sesión para generar un código de vinculación." };
+  }
+
+  const { data, error } = await client.rpc("generate_dependent_link_code");
+  if (error) {
+    return { data: null, error: formatDependentRpcError(error, "link") };
+  }
+
+  if (!data || typeof data !== "object") {
+    return { data: null, error: "No se pudo generar el código de vinculación." };
+  }
+
+  const record = data as Record<string, unknown>;
+  const code = asString(record.code);
+  const expiresAt = asString(record.expires_at);
+  if (!code || !expiresAt) {
+    return { data: null, error: "La respuesta del código de vinculación no fue válida." };
+  }
+
+  return { data: { code, expiresAt }, error: null };
+}
+
+export async function redeemDependentLinkCodeForSession(
+  client: DependentSupabaseClient,
+  rawCode: string,
+  relationship: string
+): Promise<DependentOperationResult<DependentMutationData>> {
+  const authCheck = await verifyAuthenticatedResponsible(client);
+  if (authCheck.error || !authCheck.userId) {
+    return { data: null, error: authCheck.error ?? "No autorizado." };
+  }
+
+  const cleanCode = normalizeLinkCode(rawCode);
+  if (cleanCode.length !== 8) {
+    return { data: null, error: "Ingresa un código de vinculación válido de 8 caracteres." };
+  }
+
+  const trimmedRelationship = (relationship ?? "").trim();
+  if (!trimmedRelationship) {
+    return { data: null, error: "Indica el vínculo o parentesco con la persona dependiente." };
+  }
+  if (trimmedRelationship.length > 80) {
+    return { data: null, error: "El vínculo o parentesco no debe exceder 80 caracteres." };
+  }
+
+  const { data, error } = await client.rpc("redeem_dependent_link_code", {
+    p_link_code: cleanCode,
+    p_relationship: trimmedRelationship,
+  });
+
+  if (error) {
+    return { data: null, error: formatDependentRpcError(error, "link") };
+  }
+
+  const parsed = parseMutationResponse(data, "STUDENT");
+  if (!parsed) {
+    return { data: null, error: "La respuesta al vincular el perfil no fue válida." };
+  }
+
+  return { data: parsed, error: null };
+}
+
+export async function confirmDependentForSession(
+  client: DependentSupabaseClient,
+  dependentId: string
+): Promise<DependentOperationResult<DependentMutationData>> {
+  const trimmedId = (dependentId ?? "").trim();
+  if (!trimmedId) {
+    return { data: null, error: "Perfil dependiente no válido." };
+  }
+
+  const authCheck = await verifyAuthenticatedResponsible(client);
+  if (authCheck.error || !authCheck.userId) {
+    return { data: null, error: authCheck.error ?? "No autorizado." };
+  }
+
+  const { data: ownership, error: ownershipError } = await client
+    .from("guardian_relationships")
+    .select("id, dependent_id, status")
+    .eq("responsible_id", authCheck.userId)
+    .eq("dependent_id", trimmedId)
+    .eq("status", "ACTIVE")
+    .maybeSingle();
+
+  if (ownershipError || !ownership) {
+    return {
+      data: null,
+      error: "No tienes autorización para confirmar o consultar este perfil dependiente.",
+    };
+  }
+
+  const { data, error } = await client.rpc("confirm_dependent_profile", {
+    p_dependent_id: trimmedId,
+  });
+
+  if (error) {
+    return { data: null, error: formatDependentRpcError(error, "confirm") };
+  }
+
+  const parsed = parseMutationResponse(data, "STUDENT");
+  if (!parsed) {
+    return { data: null, error: "La respuesta al confirmar el perfil dependiente no fue válida." };
+  }
+
+  return { data: parsed, error: null };
+}
+
 export async function loadResponsibleDependents(
   client: Pick<DependentSupabaseClient, "from">,
   responsibleUserId: string,
@@ -389,13 +639,13 @@ export async function loadResponsibleDependents(
     client
       .from("student_profiles")
       .select(
-        "user_id, full_name, preferred_name, birth_date, city, contact_phone, blood_type, allergies, medications, medical_conditions, support_needs, emergency_notes, education_level, profile_status"
+        "user_id, full_name, preferred_name, birth_date, city, contact_phone, blood_type, allergies, medications, medical_conditions, support_needs, emergency_notes, education_level, profile_status, confirmed_at"
       )
       .in("user_id", dependentIds),
     client
       .from("assisted_profiles")
       .select(
-        "user_id, full_name, preferred_name, birth_date, city, contact_phone, blood_type, allergies, medications, medical_conditions, support_needs, emergency_notes, communication_preferences, accessibility_needs, mobility_needs, orientation_notes, profile_status"
+        "user_id, full_name, preferred_name, birth_date, city, contact_phone, blood_type, allergies, medications, medical_conditions, support_needs, emergency_notes, communication_preferences, accessibility_needs, mobility_needs, orientation_notes, profile_status, confirmed_at"
       )
       .in("user_id", dependentIds),
   ]);
@@ -439,13 +689,16 @@ export async function loadResponsibleDependents(
     const preferredName = asString(profile?.preferred_name) ?? "";
     const birthDate = asString(profile?.birth_date) ?? "";
     const displayName = preferredName || fullName || "Persona dependiente";
+    const relationshipStatus = parseRelationshipStatus(rel.status);
+    const profileStatus = parseProfileStatus(profile?.profile_status);
+    const confirmedAt = asString(profile?.confirmed_at);
 
     return {
       id: asString(rel.id) ?? dependentId,
       dependentId,
       category: inferredCategory,
       relationship: asString(rel.relationship) ?? "",
-      status: parseRelationshipStatus(rel.status),
+      status: relationshipStatus,
       fullName,
       preferredName,
       displayName,
@@ -457,14 +710,16 @@ export async function loadResponsibleDependents(
       allergies: asString(profile?.allergies) ?? "",
       medications: asString(profile?.medications) ?? "",
       medicalConditions: asString(profile?.medical_conditions) ?? "",
-      supportNeeds: asString(profile?.support_needs) ?? "",
+      supportNeeds: asString(profile?.supportNeeds ?? profile?.support_needs) ?? "",
       emergencyNotes: asString(profile?.emergency_notes) ?? "",
       educationLevel: asString(student?.education_level) ?? "",
       communicationPreferences: toStringArray(assisted?.communication_preferences),
       accessibilityNeeds: toStringArray(assisted?.accessibility_needs),
       mobilityNeeds: toStringArray(assisted?.mobility_needs),
       orientationNotes: asString(assisted?.orientation_notes) ?? "",
-      profileStatus: parseProfileStatus(profile?.profile_status),
+      profileStatus,
+      confirmedAt,
+      requiresConfirmation: relationshipStatus === "ACTIVE" && profileStatus !== "ACTIVE",
     };
   });
 
@@ -693,7 +948,7 @@ function parseRelationshipStatus(value: unknown): RelationshipStatus {
   return "PENDING";
 }
 
-function parseProfileStatus(value: unknown): "INCOMPLETE" | "PENDING" | "ACTIVE" {
+function parseProfileStatus(value: unknown): ProfileConfirmationStatus {
   if (value === "ACTIVE" || value === "PENDING" || value === "INCOMPLETE") {
     return value;
   }
@@ -711,10 +966,14 @@ function parseMutationResponse(
   if (!dependentId || !relationshipId) return null;
   const role = isDependentCategory(record.role) ? record.role : fallbackRole;
   const status = parseRelationshipStatus(record.status);
-  return { dependentId, relationshipId, role, status };
+  const profileStatus = record.profile_status ? parseProfileStatus(record.profile_status) : "ACTIVE";
+  return { dependentId, relationshipId, role, status, profileStatus };
 }
 
-function formatDependentRpcError(error: QueryErrorLike, mode: "create" | "update"): string {
+function formatDependentRpcError(
+  error: QueryErrorLike,
+  mode: "create" | "update" | "link" | "confirm"
+): string {
   const message = (error.message ?? "").trim();
   const normalized = message.toLowerCase();
 
@@ -722,9 +981,12 @@ function formatDependentRpcError(error: QueryErrorLike, mode: "create" | "update
     normalized.includes("could not find the function") ||
     normalized.includes("function public.create_dependent_profile") ||
     normalized.includes("function public.update_dependent_profile") ||
+    normalized.includes("function public.generate_dependent_link_code") ||
+    normalized.includes("function public.redeem_dependent_link_code") ||
+    normalized.includes("function public.confirm_dependent_profile") ||
     error.code === "PGRST202"
   ) {
-    return "Falta aplicar la migración de alta de dependientes en Supabase (202611260001_dependent_onboarding.sql).";
+    return "Falta aplicar la migración de vinculación y confirmación en Supabase (202611300001_dependent_linking_confirmation.sql).";
   }
 
   if (error.code === "42501" || normalized.includes("permisos") || normalized.includes("autorización")) {
@@ -733,6 +995,13 @@ function formatDependentRpcError(error: QueryErrorLike, mode: "create" | "update
 
   if (error.code === "22023") {
     return message;
+  }
+
+  if (mode === "link") {
+    return "No se pudo completar la vinculación con el código ingresado. Verifica que esté vigente e inténtalo nuevamente.";
+  }
+  if (mode === "confirm") {
+    return "No se pudo confirmar la información del perfil dependiente. Inténtalo nuevamente.";
   }
 
   return mode === "create"

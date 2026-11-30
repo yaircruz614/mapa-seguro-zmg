@@ -7,6 +7,7 @@ import {
   Check,
   HeartHandshake,
   HeartPulse,
+  KeyRound,
   LayoutDashboard,
   LockKeyhole,
   LogOut,
@@ -26,7 +27,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase/client";
 import { POI_DATA } from "@/data/poi";
 import { UserRole } from "@/types";
-import { createDependentAction, updateDependentAction } from "@/app/parent/actions";
+import {
+  confirmDependentProfileAction,
+  createDependentAction,
+  redeemDependentLinkCodeAction,
+  updateDependentAction,
+} from "@/app/parent/actions";
 import {
   ACCESSIBILITY_OPTIONS,
   BLOOD_TYPE_OPTIONS,
@@ -37,6 +43,7 @@ import {
   getDependentCategoryLabel,
   isAuthorizedResponsibleRole,
   loadResponsibleDependents,
+  normalizeLinkCode,
   validateDependentInput,
   type DependentCategory,
   type DependentFormValues,
@@ -126,6 +133,13 @@ export default function ResponsibleDashboard() {
   const [isSavingDependent, setIsSavingDependent] = useState(false);
   const [dependentError, setDependentError] = useState<string | null>(null);
 
+  const [isLinkCodeOpen, setIsLinkCodeOpen] = useState(false);
+  const [linkCode, setLinkCode] = useState("");
+  const [linkRelationship, setLinkRelationship] = useState("");
+  const [isLinkingByCode, setIsLinkingByCode] = useState(false);
+  const [linkCodeError, setLinkCodeError] = useState<string | null>(null);
+  const [confirmingDependentId, setConfirmingDependentId] = useState<string | null>(null);
+
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [contactRelationship, setContactRelationship] = useState("");
@@ -148,6 +162,18 @@ export default function ResponsibleDashboard() {
     () => dependents.filter((dependent) => dependent.status === "ACTIVE"),
     [dependents]
   );
+
+  const pendingConfirmationDependents = useMemo(
+    () => dependents.filter((dependent) => dependent.requiresConfirmation),
+    [dependents]
+  );
+
+  const editingDependent = useMemo(
+    () => (editingDependentId ? dependents.find((item) => item.dependentId === editingDependentId) ?? null : null),
+    [dependents, editingDependentId]
+  );
+
+  const isReviewingPending = Boolean(editingDependent?.requiresConfirmation);
 
   function goToSection(sectionId: string) {
     document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -301,6 +327,8 @@ export default function ResponsibleDashboard() {
   function openNewDependentForm(category: DependentCategory = "STUDENT") {
     const defaultRelationship =
       profile.relationship.trim() || (role === UserRole.TUTOR ? "Tutor legal" : "");
+    setIsLinkCodeOpen(false);
+    setLinkCodeError(null);
     setEditingDependentId(null);
     setDependentForm(createEmptyDependentForm(category, defaultRelationship));
     setDependentError(null);
@@ -308,8 +336,23 @@ export default function ResponsibleDashboard() {
     setTimeout(() => goToSection("dependents"), 50);
   }
 
+  function openLinkCodeForm() {
+    const defaultRelationship =
+      profile.relationship.trim() || (role === UserRole.TUTOR ? "Tutor legal" : "");
+    setIsDependentFormOpen(false);
+    setEditingDependentId(null);
+    setDependentError(null);
+    setLinkCode("");
+    setLinkRelationship((current) => current || defaultRelationship);
+    setLinkCodeError(null);
+    setIsLinkCodeOpen(true);
+    setTimeout(() => goToSection("dependents"), 50);
+  }
+
   function startEditingDependent(dependent: DependentRecord) {
     if (dependent.status !== "ACTIVE" || !dependent.category) return;
+    setIsLinkCodeOpen(false);
+    setLinkCodeError(null);
     setEditingDependentId(dependent.dependentId);
     setDependentForm({
       category: dependent.category,
@@ -392,6 +435,7 @@ export default function ResponsibleDashboard() {
     const savedDependentId = actionResult.data.dependentId;
     const savedName = validation.normalized.preferredName || validation.normalized.fullName;
     const wasEditing = Boolean(editingDependentId);
+    const wasReviewingPending = isReviewingPending;
 
     const reloaded = await loadResponsibleDependents(
       createClient() as unknown as DependentSupabaseClient,
@@ -410,10 +454,95 @@ export default function ResponsibleDashboard() {
     setEditingDependentId(null);
     setDependentForm(createEmptyDependentForm("STUDENT", profile.relationship.trim()));
     setMessage(
-      wasEditing
-        ? `La información de ${savedName} se actualizó correctamente.`
-        : `El perfil de ${savedName} quedó registrado y vinculado a tu cuenta.`
+      wasReviewingPending
+        ? `Los datos de ${savedName} fueron revisados, actualizados y confirmados.`
+        : wasEditing
+          ? `La información de ${savedName} se actualizó correctamente.`
+          : `El perfil de ${savedName} quedó registrado y vinculado a tu cuenta.`
     );
+  }
+
+  async function redeemLinkCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user?.id || !isAuthorizedRole || isLinkingByCode) return;
+
+    setLinkCodeError(null);
+    setMessage(null);
+    setError(null);
+
+    if (normalizeLinkCode(linkCode).length !== 8) {
+      setLinkCodeError("Ingresa un código de vinculación válido de 8 caracteres.");
+      return;
+    }
+    if (!linkRelationship.trim()) {
+      setLinkCodeError("Indica tu vínculo o parentesco con la persona dependiente.");
+      return;
+    }
+
+    setIsLinkingByCode(true);
+    const result = await redeemDependentLinkCodeAction(linkCode, linkRelationship);
+    if (result.error || !result.data) {
+      setIsLinkingByCode(false);
+      setLinkCodeError(result.error ?? "No se pudo completar la vinculación con ese código.");
+      return;
+    }
+
+    const linkedId = result.data.dependentId;
+    const reloaded = await loadResponsibleDependents(
+      createClient() as unknown as DependentSupabaseClient,
+      user.id
+    );
+    setIsLinkingByCode(false);
+    setIsLinkCodeOpen(false);
+    setLinkCode("");
+
+    if (reloaded.data) {
+      setDependents(reloaded.data);
+      const linkedDependent = reloaded.data.find((item) => item.dependentId === linkedId);
+      setSelectedDependentId(linkedId);
+      if (linkedDependent) {
+        startEditingDependent(linkedDependent);
+      }
+    } else {
+      setRefreshKey((current) => current + 1);
+    }
+
+    setMessage("Cuenta vinculada correctamente. Revisa los datos capturados por el dependiente y confírmalos o ajústalos.");
+  }
+
+  async function confirmDependentWithoutChanges(dependent: DependentRecord) {
+    if (!user?.id || !isAuthorizedRole || confirmingDependentId) return;
+    setConfirmingDependentId(dependent.dependentId);
+    setDependentError(null);
+    setMessage(null);
+    setError(null);
+
+    const result = await confirmDependentProfileAction(dependent.dependentId);
+    if (result.error || !result.data) {
+      setConfirmingDependentId(null);
+      startEditingDependent(dependent);
+      setDependentError(result.error ?? "Revisa y completa los campos obligatorios antes de confirmar.");
+      return;
+    }
+
+    const reloaded = await loadResponsibleDependents(
+      createClient() as unknown as DependentSupabaseClient,
+      user.id
+    );
+    setConfirmingDependentId(null);
+
+    if (reloaded.data) {
+      setDependents(reloaded.data);
+    } else {
+      setRefreshKey((current) => current + 1);
+    }
+
+    if (editingDependentId === dependent.dependentId) {
+      setIsDependentFormOpen(false);
+      setEditingDependentId(null);
+    }
+
+    setMessage(`Los datos de ${dependent.displayName} quedaron confirmados.`);
   }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
@@ -734,6 +863,13 @@ export default function ResponsibleDashboard() {
               </button>
               <button
                 type="button"
+                onClick={openLinkCodeForm}
+                className="inline-flex items-center gap-2 rounded-lg border border-accent-green/50 bg-brand-panel px-3.5 py-2.5 text-sm font-medium text-accent-green transition hover:bg-accent-green/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-green"
+              >
+                <KeyRound size={16} /> Vincular con código
+              </button>
+              <button
+                type="button"
                 onClick={() => goToSection("contacts")}
                 className="inline-flex items-center gap-2 rounded-lg border border-brand-border bg-brand-panel px-3.5 py-2.5 text-sm font-medium text-gray-200 transition hover:border-accent-green/50 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-green"
               >
@@ -801,19 +937,128 @@ export default function ResponsibleDashboard() {
             <div>
               <PanelHeading icon={<Users size={20} />} title="Personas a mi cargo" />
               <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-400">
-                Registra perfiles de menores/estudiantes o de personas que requieren asistencia. Solo tu cuenta responsable autorizada podrá consultar y administrar esta información.
+                Registra perfiles nuevos o vincula con código una cuenta existente de menor/estudiante o persona asistida para revisar, confirmar y actualizar sus datos.
               </p>
             </div>
-            {!isDependentFormOpen && (
-              <button
-                type="button"
-                onClick={() => openNewDependentForm("STUDENT")}
-                className="inline-flex w-fit shrink-0 items-center gap-2 rounded-lg bg-accent-green px-4 py-2.5 text-sm font-semibold text-brand-dark transition hover:bg-emerald-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-green"
-              >
-                <UserPlus size={16} /> Agregar dependiente
-              </button>
+            {!isDependentFormOpen && !isLinkCodeOpen && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={openLinkCodeForm}
+                  className="inline-flex w-fit shrink-0 items-center gap-2 rounded-lg border border-accent-green/50 px-3.5 py-2.5 text-sm font-semibold text-accent-green transition hover:bg-accent-green/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-green"
+                >
+                  <KeyRound size={16} /> Vincular con código
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openNewDependentForm("STUDENT")}
+                  className="inline-flex w-fit shrink-0 items-center gap-2 rounded-lg bg-accent-green px-4 py-2.5 text-sm font-semibold text-brand-dark transition hover:bg-emerald-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-green"
+                >
+                  <UserPlus size={16} /> Agregar dependiente
+                </button>
+              </div>
             )}
           </div>
+
+          {pendingConfirmationDependents.length > 0 && !isDependentFormOpen && (
+            <div className="mt-5 flex flex-col gap-3 rounded-xl border border-accent-yellow/30 bg-accent-yellow/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex gap-3">
+                <AlertTriangle className="mt-0.5 shrink-0 text-accent-yellow" size={18} />
+                <div>
+                  <p className="text-sm font-semibold text-white">
+                    {pendingConfirmationDependents.length === 1
+                      ? "1 perfil tiene datos pendientes de confirmación"
+                      : `${pendingConfirmationDependents.length} perfiles tienen datos pendientes de confirmación`}
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-gray-300">
+                    Revisa la información capturada por la persona dependiente y confírmala o corrígela antes de dejarla activa.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => startEditingDependent(pendingConfirmationDependents[0])}
+                className="w-fit shrink-0 rounded-lg border border-accent-yellow/50 px-3.5 py-2 text-xs font-semibold text-accent-yellow hover:bg-accent-yellow/10"
+              >
+                Revisar ahora
+              </button>
+            </div>
+          )}
+
+          {isLinkCodeOpen && (
+            <form
+              onSubmit={(event) => void redeemLinkCode(event)}
+              noValidate
+              className="mt-6 rounded-2xl border border-brand-border bg-brand-dark/50 p-5 sm:p-6"
+            >
+              <div className="flex flex-col gap-3 border-b border-brand-border pb-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-accent-green">
+                    Vinculación segura por código temporal
+                  </p>
+                  <h3 className="mt-1 font-display text-xl text-white">
+                    Conectar cuenta existente de menor o persona asistida
+                  </h3>
+                  <p className="mt-1 text-xs text-gray-400">
+                    Ingresa el código de 8 caracteres generado en el perfil del dependiente. Una vez vinculado podrás revisar, confirmar y editar sus datos.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isLinkingByCode}
+                  onClick={() => setIsLinkCodeOpen(false)}
+                  className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-brand-border px-3 py-2 text-xs text-gray-400 hover:text-white disabled:opacity-50"
+                >
+                  <X size={15} /> Cancelar
+                </button>
+              </div>
+
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <Field
+                  label="Código de vinculación"
+                  value={linkCode}
+                  onChange={setLinkCode}
+                  placeholder="Ej. K7M4-P9X2"
+                  required
+                />
+                <Field
+                  label="Vínculo o parentesco"
+                  value={linkRelationship}
+                  onChange={setLinkRelationship}
+                  placeholder="Ej. Madre, padre, tutor legal o cuidador"
+                  required
+                />
+              </div>
+
+              {linkCodeError && (
+                <p
+                  role="alert"
+                  className="mt-4 rounded-lg border border-accent-red/30 bg-accent-red/10 px-4 py-3 text-sm text-accent-red"
+                >
+                  {linkCodeError}
+                </p>
+              )}
+
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={isLinkingByCode}
+                  className="inline-flex items-center gap-2 rounded-lg bg-accent-green px-5 py-3 text-sm font-semibold text-brand-dark transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <KeyRound size={16} />
+                  {isLinkingByCode ? "Vinculando cuenta..." : "Vincular y revisar datos"}
+                </button>
+                <button
+                  type="button"
+                  disabled={isLinkingByCode}
+                  onClick={() => setIsLinkCodeOpen(false)}
+                  className="inline-flex items-center gap-2 rounded-lg border border-brand-border px-4 py-3 text-sm text-gray-300 hover:text-white disabled:opacity-50"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          )}
 
           {isDependentFormOpen && (
             <form
@@ -824,11 +1069,24 @@ export default function ResponsibleDashboard() {
               <div className="flex flex-col gap-3 border-b border-brand-border pb-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-accent-green">
-                    {editingDependentId ? "Edición de perfil vinculado" : "Alta de persona dependiente"}
+                    {isReviewingPending
+                      ? "Revisión y confirmación obligatoria"
+                      : editingDependentId
+                        ? "Edición de perfil vinculado"
+                        : "Alta de persona dependiente"}
                   </p>
                   <h3 className="mt-1 font-display text-xl text-white">
-                    {editingDependentId ? "Actualizar datos del dependiente" : "Selecciona el tipo de perfil y completa los datos"}
+                    {isReviewingPending
+                      ? "Revisa los datos capturados por el dependiente"
+                      : editingDependentId
+                        ? "Actualizar datos del dependiente"
+                        : "Selecciona el tipo de perfil y completa los datos"}
                   </h3>
+                  {isReviewingPending && (
+                    <p className="mt-1 text-xs text-gray-400">
+                      Confirma los datos tal como están si son correctos, o modifica cualquier campo y guarda para dejarlos confirmados.
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -1045,7 +1303,7 @@ export default function ResponsibleDashboard() {
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 <button
                   type="submit"
-                  disabled={isSavingDependent}
+                  disabled={isSavingDependent || Boolean(confirmingDependentId)}
                   className="inline-flex items-center gap-2 rounded-lg bg-accent-green px-5 py-3 text-sm font-semibold text-brand-dark transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-green"
                 >
                   {isSavingDependent ? (
@@ -1053,13 +1311,30 @@ export default function ResponsibleDashboard() {
                   ) : (
                     <>
                       <Check size={16} />{" "}
-                      {editingDependentId ? "Guardar cambios del dependiente" : "Registrar dependiente"}
+                      {isReviewingPending
+                        ? "Guardar ajustes y confirmar"
+                        : editingDependentId
+                          ? "Guardar cambios del dependiente"
+                          : "Registrar dependiente"}
                     </>
                   )}
                 </button>
+                {isReviewingPending && editingDependent && (
+                  <button
+                    type="button"
+                    disabled={isSavingDependent || confirmingDependentId === editingDependent.dependentId}
+                    onClick={() => void confirmDependentWithoutChanges(editingDependent)}
+                    className="inline-flex items-center gap-2 rounded-lg border border-accent-green/60 px-4 py-3 text-sm font-semibold text-accent-green transition hover:bg-accent-green/10 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <ShieldCheck size={16} />
+                    {confirmingDependentId === editingDependent.dependentId
+                      ? "Confirmando..."
+                      : "Confirmar datos sin cambios"}
+                  </button>
+                )}
                 <button
                   type="button"
-                  disabled={isSavingDependent}
+                  disabled={isSavingDependent || Boolean(confirmingDependentId)}
                   onClick={closeDependentForm}
                   className="inline-flex items-center gap-2 rounded-lg border border-brand-border px-4 py-3 text-sm text-gray-300 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -1101,6 +1376,26 @@ export default function ResponsibleDashboard() {
                       {dependent.city ? ` · ${dependent.city}` : ""}
                     </p>
 
+                    {dependent.status === "ACTIVE" && (
+                      <p
+                        className={`mt-2 inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                          dependent.requiresConfirmation
+                            ? "border-accent-yellow/40 bg-accent-yellow/10 text-accent-yellow"
+                            : "border-accent-green/30 bg-accent-green/10 text-accent-green"
+                        }`}
+                      >
+                        {dependent.requiresConfirmation ? (
+                          <>
+                            <AlertTriangle size={12} /> Datos pendientes de tu confirmación
+                          </>
+                        ) : (
+                          <>
+                            <ShieldCheck size={12} /> Datos confirmados por responsable
+                          </>
+                        )}
+                      </p>
+                    )}
+
                     {(dependent.bloodType || dependent.educationLevel || dependent.supportNeeds) && (
                       <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-gray-300">
                         {dependent.educationLevel && (
@@ -1124,14 +1419,35 @@ export default function ResponsibleDashboard() {
 
                   {dependent.status === "ACTIVE" && (
                     <div className="flex flex-wrap items-center gap-2 border-t border-brand-border/70 pt-3">
-                      {dependent.category && (
-                        <button
-                          type="button"
-                          onClick={() => startEditingDependent(dependent)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-brand-border px-3 py-1.5 text-xs font-medium text-gray-300 transition hover:border-accent-green/50 hover:text-white"
-                        >
-                          <Pencil size={13} /> Editar perfil
-                        </button>
+                      {dependent.requiresConfirmation && dependent.category ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => startEditingDependent(dependent)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-accent-green px-3 py-1.5 text-xs font-semibold text-brand-dark transition hover:bg-emerald-300"
+                          >
+                            <Pencil size={13} /> Revisar y confirmar
+                          </button>
+                          <button
+                            type="button"
+                            disabled={confirmingDependentId === dependent.dependentId}
+                            onClick={() => void confirmDependentWithoutChanges(dependent)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-accent-green/50 px-3 py-1.5 text-xs font-medium text-accent-green transition hover:bg-accent-green/10 disabled:opacity-50"
+                          >
+                            <Check size={13} />
+                            {confirmingDependentId === dependent.dependentId ? "Confirmando..." : "Confirmar tal cual"}
+                          </button>
+                        </>
+                      ) : (
+                        dependent.category && (
+                          <button
+                            type="button"
+                            onClick={() => startEditingDependent(dependent)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-brand-border px-3 py-1.5 text-xs font-medium text-gray-300 transition hover:border-accent-green/50 hover:text-white"
+                          >
+                            <Pencil size={13} /> Editar perfil
+                          </button>
+                        )
                       )}
                       <button
                         type="button"
@@ -1149,22 +1465,31 @@ export default function ResponsibleDashboard() {
               ))}
             </div>
           ) : (
-            !isDependentFormOpen && (
+            !isDependentFormOpen && !isLinkCodeOpen && (
               <div className="mt-5 rounded-xl border border-dashed border-brand-border bg-brand-dark/40 p-6 text-center">
                 <span className="mx-auto block w-fit text-gray-500">
                   <HeartHandshake size={28} />
                 </span>
                 <p className="mt-2 text-sm font-medium text-white">Aún no hay personas vinculadas</p>
                 <p className="mx-auto mt-1 max-w-md text-xs leading-5 text-gray-500">
-                  Agrega un perfil de menor/estudiante o de persona que requiere asistencia para gestionar sus datos de seguridad y destinos autorizados.
+                  Agrega un perfil nuevo o vincula con código una cuenta existente de menor/estudiante o persona que requiere asistencia.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => openNewDependentForm("STUDENT")}
-                  className="mt-4 inline-flex items-center gap-2 rounded-lg bg-accent-green px-4 py-2.5 text-xs font-semibold text-brand-dark hover:bg-emerald-300"
-                >
-                  <UserPlus size={15} /> Agregar dependiente
-                </button>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openNewDependentForm("STUDENT")}
+                    className="inline-flex items-center gap-2 rounded-lg bg-accent-green px-4 py-2.5 text-xs font-semibold text-brand-dark hover:bg-emerald-300"
+                  >
+                    <UserPlus size={15} /> Agregar dependiente
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openLinkCodeForm}
+                    className="inline-flex items-center gap-2 rounded-lg border border-accent-green/50 px-4 py-2.5 text-xs font-semibold text-accent-green hover:bg-accent-green/10"
+                  >
+                    <KeyRound size={15} /> Vincular con código
+                  </button>
+                </div>
               </div>
             )
           )}

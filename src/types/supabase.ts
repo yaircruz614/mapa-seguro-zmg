@@ -8,6 +8,8 @@ export type Database = {
           id: string;
           auth_user_id?: string | null;
           created_by_responsible_id?: string | null;
+          link_code_hash?: string | null;
+          link_code_expires_at?: string | null;
           role: UserRole | null;
           is_suspended?: boolean;
           created_at: string;
@@ -57,6 +59,8 @@ export type Database = {
           support_needs: string | null;
           emergency_notes: string | null;
           profile_status: "INCOMPLETE" | "PENDING" | "ACTIVE";
+          confirmed_at?: string | null;
+          confirmed_by?: string | null;
         };
         Insert: {
           user_id: string;
@@ -115,6 +119,8 @@ export type Database = {
           mobility_needs: string[];
           orientation_notes: string | null;
           profile_status: "INCOMPLETE" | "PENDING" | "ACTIVE";
+          confirmed_at?: string | null;
+          confirmed_by?: string | null;
           created_at: string;
           updated_at: string;
         };

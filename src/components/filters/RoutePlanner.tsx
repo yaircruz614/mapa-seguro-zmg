@@ -32,17 +32,17 @@ export default function RoutePlanner() {
   return (
     <div className="px-5 pb-3 pt-1.5 space-y-3">
       <div className="space-y-2">
-        <label htmlFor="route-destination" className="text-[12px] text-[#a0a4b0]">
+        <label htmlFor="route-destination" className="text-[12px] font-medium text-[#54656B]">
           Tipo de destino
         </label>
         <select
           id="route-destination"
           value={routeDestinationType}
           onChange={(event) => setRouteDestinationType(event.target.value as typeof routeDestinationType)}
-          className="w-full bg-brand-surface3 border border-brand-border rounded-lg px-3 py-2 text-sm text-[#e8eaed] focus:outline-none focus:ring-2 focus:ring-accent-blue/60"
+          className="w-full bg-brand-surface3 border border-brand-border rounded-lg px-3 py-2 text-sm font-medium text-[#263238] focus:outline-none focus:ring-2 focus:ring-accent-blue/60"
         >
           {FILTER_CONFIG.map((item) => (
-            <option key={item.key} value={item.key}>
+            <option key={item.key} value={item.key} className="bg-[#FFFFFF] text-[#263238]">
               {item.icon} {item.label}
             </option>
           ))}
@@ -54,15 +54,15 @@ export default function RoutePlanner() {
           onClick={() => {
             void buildRouteToNearestByType();
           }}
-          className="px-3 py-2 rounded-lg text-sm font-semibold bg-accent-blue hover:bg-accent-blue/80 transition-colors disabled:opacity-60"
+          className="px-3 py-2 rounded-lg text-sm font-semibold text-[#FFFFFF] bg-accent-blue hover:bg-accent-blue/90 transition-colors disabled:opacity-60"
           disabled={isRouting}
         >
-          {isRouting ? "Calculando..." : "Ir al mas cercano"}
+          {isRouting ? "Calculando..." : "Ir al más cercano"}
         </button>
 
         <button
           onClick={clearRoute}
-          className="px-3 py-2 rounded-lg text-sm font-semibold bg-brand-dark border border-brand-border hover:bg-brand-hover transition-colors"
+          className="px-3 py-2 rounded-lg text-sm font-semibold text-[#263238] bg-brand-dark border border-brand-border hover:bg-brand-hover transition-colors"
         >
           Limpiar ruta
         </button>
@@ -76,11 +76,11 @@ export default function RoutePlanner() {
 
       {routeDestination && (
         <div className="rounded-lg border border-brand-border bg-brand-dark/70 px-3 py-2.5 space-y-1.5">
-          <div className="text-xs text-[#a0a4b0]">Destino recomendado</div>
-          <div className="text-sm font-semibold leading-snug text-[#e8eaed]">{routeDestination.name}</div>
-          <div className="text-xs text-[#a0a4b0] flex items-center gap-2">
+          <div className="text-xs text-[#54656B]">Destino recomendado</div>
+          <div className="text-sm font-semibold leading-snug text-[#263238]">{routeDestination.name}</div>
+          <div className="text-xs text-[#54656B] flex items-center gap-2">
             <span>{formatDistance(routeDistanceKm)}</span>
-            <span className="text-[#6b7280]">|</span>
+            <span className="text-[#718087]">|</span>
             <span>{formatMinutes(routeDurationMin)}</span>
           </div>
         </div>
@@ -88,12 +88,12 @@ export default function RoutePlanner() {
 
       {!!topCandidates.length && (
         <div className="rounded-lg border border-brand-border bg-brand-dark/60 px-3 py-2.5">
-          <div className="text-xs text-[#a0a4b0] mb-2">Estimaciones mas rapidas</div>
+          <div className="text-xs text-[#54656B] mb-2">Estimaciones más rápidas</div>
           <div className="space-y-1.5">
             {topCandidates.map((candidate) => (
               <div key={candidate.poi.id} className="text-xs flex items-center justify-between gap-2">
-                <span className="truncate text-[#e8eaed]">{candidate.poi.name}</span>
-                <span className="text-[#a0a4b0] whitespace-nowrap">
+                <span className="truncate text-[#263238] font-medium">{candidate.poi.name}</span>
+                <span className="text-[#54656B] whitespace-nowrap">
                   {candidate.distanceKm.toFixed(1)} km · {Math.round(candidate.durationMin)} min
                 </span>
               </div>

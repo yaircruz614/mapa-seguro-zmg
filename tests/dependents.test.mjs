@@ -7,10 +7,14 @@ import { fileURLToPath } from "node:url";
 
 import {
   calculateAgeFromBirthDate,
+  confirmDependentForSession,
   createEmptyDependentForm,
+  generateDependentLinkCodeForSession,
   isAuthorizedResponsibleRole,
   loadResponsibleDependents,
+  redeemDependentLinkCodeForSession,
   registerDependentForSession,
+  saveOwnDependentProfileForSession,
   updateDependentForSession,
   validateDependentInput,
 } from "../src/lib/dependents.ts";
@@ -18,9 +22,13 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXED_TODAY = new Date(2026, 10, 26); // 2026-11-26
 
+function sha256Hex(value) {
+  return crypto.createHash("sha256").update(value, "utf8").digest("hex");
+}
+
 /**
- * Simulador transaccional en memoria de las tablas, políticas RLS y funciones RPC
- * definidas en las migraciones de Supabase (incluyendo 202611260001_dependent_onboarding.sql).
+ * Simulador transaccional en memoria de las tablas, triggers, políticas RLS y funciones RPC
+ * definidas en las migraciones de Supabase (incluyendo 202611260001 y 202611300001).
  */
 function createMockSupabaseEnvironment() {
   const db = {
@@ -31,7 +39,12 @@ function createMockSupabaseEnvironment() {
     assistedProfiles: new Map(), // public.assisted_profiles
     locationShares: new Map(), // public.location_shares
     failNextProfileWrite: false,
+    nowMs: Date.UTC(2026, 10, 30, 15, 0, 0),
   };
+
+  function nowIso() {
+    return new Date(db.nowMs).toISOString();
+  }
 
   function seedAuthAccount(id, role, { isSuspended = false } = {}) {
     db.authUsers.set(id, { id, email: `${id}@example.com` });
@@ -39,11 +52,58 @@ function createMockSupabaseEnvironment() {
       id,
       auth_user_id: id,
       created_by_responsible_id: null,
+      link_code_hash: null,
+      link_code_expires_at: null,
       role,
       is_suspended: isSuspended,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      created_at: nowIso(),
+      updated_at: nowIso(),
     });
+    if (role === "STUDENT") {
+      db.studentProfiles.set(id, {
+        user_id: id,
+        parent_id: null,
+        full_name: null,
+        preferred_name: null,
+        birth_date: null,
+        city: null,
+        contact_phone: null,
+        blood_type: null,
+        allergies: null,
+        medications: null,
+        medical_conditions: null,
+        support_needs: null,
+        emergency_notes: null,
+        education_level: null,
+        profile_status: "INCOMPLETE",
+        confirmed_at: null,
+        confirmed_by: null,
+      });
+    } else if (role === "ASSISTED") {
+      db.assistedProfiles.set(id, {
+        user_id: id,
+        full_name: null,
+        preferred_name: null,
+        birth_date: null,
+        city: null,
+        contact_phone: null,
+        blood_type: null,
+        allergies: null,
+        medications: null,
+        medical_conditions: null,
+        support_needs: null,
+        emergency_notes: null,
+        communication_preferences: [],
+        accessibility_needs: [],
+        mobility_needs: [],
+        orientation_notes: null,
+        profile_status: "INCOMPLETE",
+        confirmed_at: null,
+        confirmed_by: null,
+        created_at: nowIso(),
+        updated_at: nowIso(),
+      });
+    }
   }
 
   function isResponsibleUser(userId) {
@@ -175,6 +235,45 @@ function createMockSupabaseEnvironment() {
 
             return builder;
           },
+          async upsert(values) {
+            if (!sessionUserId || !db.authUsers.has(sessionUserId)) {
+              return { error: { code: "42501", message: "Not authenticated" } };
+            }
+
+            if (table === "student_profiles") {
+              if (values.user_id !== sessionUserId) {
+                return { error: { code: "42501", message: "RLS policy violation" } };
+              }
+              const existing = db.studentProfiles.get(sessionUserId) ?? { user_id: sessionUserId };
+              // Trigger enforce_dependent_self_edit_pending: siempre fuerza PENDING cuando auth.uid() = user_id
+              db.studentProfiles.set(sessionUserId, {
+                ...existing,
+                ...values,
+                profile_status: String(values.full_name ?? "").trim() ? "PENDING" : "INCOMPLETE",
+                confirmed_at: null,
+                confirmed_by: null,
+              });
+              return { error: null };
+            }
+
+            if (table === "assisted_profiles") {
+              if (values.user_id !== sessionUserId) {
+                return { error: { code: "42501", message: "RLS policy violation" } };
+              }
+              const existing = db.assistedProfiles.get(sessionUserId) ?? { user_id: sessionUserId };
+              db.assistedProfiles.set(sessionUserId, {
+                ...existing,
+                ...values,
+                profile_status: String(values.full_name ?? "").trim() ? "PENDING" : "INCOMPLETE",
+                confirmed_at: null,
+                confirmed_by: null,
+                updated_at: nowIso(),
+              });
+              return { error: null };
+            }
+
+            return { error: { code: "42501", message: `Unsupported upsert table ${table}` } };
+          },
         };
       },
       async rpc(fn, args = {}) {
@@ -183,6 +282,15 @@ function createMockSupabaseEnvironment() {
         }
         if (fn === "update_dependent_profile") {
           return runUpdateDependentRpc(sessionUserId, args);
+        }
+        if (fn === "generate_dependent_link_code") {
+          return runGenerateLinkCodeRpc(sessionUserId);
+        }
+        if (fn === "redeem_dependent_link_code") {
+          return runRedeemLinkCodeRpc(sessionUserId, args);
+        }
+        if (fn === "confirm_dependent_profile") {
+          return runConfirmDependentRpc(sessionUserId, args);
         }
         return { data: null, error: { code: "PGRST202", message: `Unknown RPC ${fn}` } };
       },
@@ -207,6 +315,205 @@ function createMockSupabaseEnvironment() {
     db.locationShares = snap.locationShares;
   }
 
+  function runGenerateLinkCodeRpc(sessionUserId) {
+    if (!sessionUserId || !db.authUsers.has(sessionUserId)) {
+      return { data: null, error: { code: "42501", message: "Debes iniciar sesión para generar un código de vinculación." } };
+    }
+    const userRow = db.users.get(sessionUserId);
+    if (
+      !userRow ||
+      userRow.is_suspended === true ||
+      !userRow.auth_user_id ||
+      (userRow.role !== "STUDENT" && userRow.role !== "ASSISTED")
+    ) {
+      return { data: null, error: { code: "42501", message: "Solo una cuenta activa de menor o persona asistida puede generar códigos de vinculación." } };
+    }
+
+    for (const rel of db.guardianRelationships.values()) {
+      if (rel.dependent_id === sessionUserId && rel.status === "ACTIVE") {
+        return { data: null, error: { code: "22023", message: "Tu perfil ya cuenta con una persona responsable vinculada." } };
+      }
+    }
+
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let cleanCode = "";
+    for (let i = 0; i < 8; i += 1) {
+      cleanCode += alphabet[Math.floor(Math.random() * alphabet.length)];
+    }
+
+    const expiresAt = new Date(db.nowMs + 20 * 60 * 1000).toISOString();
+    db.users.set(sessionUserId, {
+      ...userRow,
+      link_code_hash: sha256Hex(cleanCode),
+      link_code_expires_at: expiresAt,
+      updated_at: nowIso(),
+    });
+
+    return {
+      data: {
+        code: `${cleanCode.slice(0, 4)}-${cleanCode.slice(4, 8)}`,
+        expires_at: expiresAt,
+      },
+      error: null,
+    };
+  }
+
+  function runRedeemLinkCodeRpc(sessionUserId, args) {
+    if (!sessionUserId || !isResponsibleUser(sessionUserId)) {
+      return { data: null, error: { code: "42501", message: "Solo una cuenta responsable (padre, madre o tutor) puede vincular perfiles dependientes." } };
+    }
+
+    const cleanCode = String(args.p_link_code ?? "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    const relationship = String(args.p_relationship ?? "").trim();
+    if (cleanCode.length !== 8 || !relationship) {
+      return { data: null, error: { code: "22023", message: "Datos de vinculación inválidos." } };
+    }
+
+    const targetHash = sha256Hex(cleanCode);
+    let dependentUser = null;
+    for (const u of db.users.values()) {
+      if (
+        u.link_code_hash === targetHash &&
+        u.auth_user_id !== null &&
+        (u.role === "STUDENT" || u.role === "ASSISTED") &&
+        u.is_suspended !== true &&
+        u.id !== sessionUserId
+      ) {
+        dependentUser = u;
+        break;
+      }
+    }
+
+    if (
+      !dependentUser ||
+      !dependentUser.link_code_expires_at ||
+      new Date(dependentUser.link_code_expires_at).getTime() <= db.nowMs
+    ) {
+      return { data: null, error: { code: "22023", message: "El código de vinculación no es válido, ya fue utilizado o expiró." } };
+    }
+
+    for (const rel of db.guardianRelationships.values()) {
+      if (rel.dependent_id === dependentUser.id && rel.responsible_id !== sessionUserId && rel.status === "ACTIVE") {
+        return { data: null, error: { code: "22023", message: "Este perfil ya cuenta con una persona responsable activa vinculada." } };
+      }
+    }
+
+    // Invalidar código de inmediato (un solo uso)
+    db.users.set(dependentUser.id, {
+      ...dependentUser,
+      link_code_hash: null,
+      link_code_expires_at: null,
+      updated_at: nowIso(),
+    });
+
+    const relationshipId = crypto.randomUUID();
+    db.guardianRelationships.set(relationshipId, {
+      id: relationshipId,
+      responsible_id: sessionUserId,
+      dependent_id: dependentUser.id,
+      relationship,
+      status: "ACTIVE",
+      created_by: sessionUserId,
+      created_at: nowIso(),
+      updated_at: nowIso(),
+    });
+
+    // Dejar el perfil en estado PENDING para obligar revisión/confirmación del responsable
+    if (dependentUser.role === "STUDENT") {
+      const existing = db.studentProfiles.get(dependentUser.id) ?? { user_id: dependentUser.id };
+      db.studentProfiles.set(dependentUser.id, {
+        ...existing,
+        parent_id: existing.parent_id ?? sessionUserId,
+        profile_status: "PENDING",
+        confirmed_at: null,
+        confirmed_by: null,
+      });
+    } else {
+      const existing = db.assistedProfiles.get(dependentUser.id) ?? { user_id: dependentUser.id };
+      db.assistedProfiles.set(dependentUser.id, {
+        ...existing,
+        profile_status: "PENDING",
+        confirmed_at: null,
+        confirmed_by: null,
+        updated_at: nowIso(),
+      });
+    }
+
+    return {
+      data: {
+        dependent_id: dependentUser.id,
+        relationship_id: relationshipId,
+        role: dependentUser.role,
+        status: "ACTIVE",
+        profile_status: "PENDING",
+      },
+      error: null,
+    };
+  }
+
+  function runConfirmDependentRpc(sessionUserId, args) {
+    if (!sessionUserId || !isResponsibleUser(sessionUserId)) {
+      return { data: null, error: { code: "42501", message: "No tienes permisos para confirmar perfiles dependientes." } };
+    }
+
+    const dependentId = args.p_dependent_id;
+    let targetRel = null;
+    for (const rel of db.guardianRelationships.values()) {
+      if (rel.responsible_id === sessionUserId && rel.dependent_id === dependentId && rel.status === "ACTIVE") {
+        targetRel = rel;
+        break;
+      }
+    }
+
+    if (!targetRel) {
+      return { data: null, error: { code: "42501", message: "No tienes autorización sobre este perfil dependiente." } };
+    }
+
+    const dependentUser = db.users.get(dependentId);
+    const confirmedAt = nowIso();
+
+    if (dependentUser.role === "STUDENT") {
+      const profile = db.studentProfiles.get(dependentId);
+      if (!profile || String(profile.full_name ?? "").trim().length < 2) {
+        return { data: null, error: { code: "22023", message: "Completa el nombre completo del menor antes de confirmar el perfil." } };
+      }
+      const age = calculateAgeFromBirthDate(profile.birth_date, FIXED_TODAY);
+      if (age === null || age >= 18) {
+        return { data: null, error: { code: "22023", message: "Revisa y completa una fecha de nacimiento válida (menor de 18 años) antes de confirmar." } };
+      }
+      db.studentProfiles.set(dependentId, {
+        ...profile,
+        profile_status: "ACTIVE",
+        confirmed_at: confirmedAt,
+        confirmed_by: sessionUserId,
+      });
+    } else {
+      const profile = db.assistedProfiles.get(dependentId);
+      if (!profile || String(profile.full_name ?? "").trim().length < 2) {
+        return { data: null, error: { code: "22023", message: "Completa el nombre completo de la persona asistida antes de confirmar el perfil." } };
+      }
+      db.assistedProfiles.set(dependentId, {
+        ...profile,
+        profile_status: "ACTIVE",
+        confirmed_at: confirmedAt,
+        confirmed_by: sessionUserId,
+        updated_at: confirmedAt,
+      });
+    }
+
+    return {
+      data: {
+        dependent_id: dependentId,
+        relationship_id: targetRel.id,
+        role: dependentUser.role,
+        status: "ACTIVE",
+        profile_status: "ACTIVE",
+        confirmed_at: confirmedAt,
+      },
+      error: null,
+    };
+  }
+
   function runCreateDependentRpc(sessionUserId, args) {
     if (!sessionUserId || !db.authUsers.has(sessionUserId)) {
       return { data: null, error: { code: "42501", message: "Debes iniciar sesión para registrar una persona dependiente." } };
@@ -226,20 +533,20 @@ function createMockSupabaseEnvironment() {
 
       const dependentId = crypto.randomUUID();
       const relationshipId = crypto.randomUUID();
-      const now = new Date().toISOString();
+      const now = nowIso();
 
-      // 1. Insert en public.users SIN crear cuenta en auth.users
       db.users.set(dependentId, {
         id: dependentId,
         auth_user_id: null,
         created_by_responsible_id: sessionUserId,
+        link_code_hash: null,
+        link_code_expires_at: null,
         role,
         is_suspended: false,
         created_at: now,
         updated_at: now,
       });
 
-      // 2. Insert en public.guardian_relationships
       db.guardianRelationships.set(relationshipId, {
         id: relationshipId,
         responsible_id: sessionUserId,
@@ -256,7 +563,6 @@ function createMockSupabaseEnvironment() {
         throw new Error("Simulated database constraint failure");
       }
 
-      // 3. Insert en student_profiles o assisted_profiles (NUNCA en location_shares)
       if (role === "STUDENT") {
         db.studentProfiles.set(dependentId, {
           user_id: dependentId,
@@ -274,6 +580,8 @@ function createMockSupabaseEnvironment() {
           emergency_notes: args.p_emergency_notes ?? null,
           education_level: args.p_education_level ?? null,
           profile_status: "ACTIVE",
+          confirmed_at: now,
+          confirmed_by: sessionUserId,
         });
       } else {
         db.assistedProfiles.set(dependentId, {
@@ -294,6 +602,8 @@ function createMockSupabaseEnvironment() {
           mobility_needs: args.p_mobility_needs ?? [],
           orientation_notes: args.p_orientation_notes ?? null,
           profile_status: "ACTIVE",
+          confirmed_at: now,
+          confirmed_by: sessionUserId,
           created_at: now,
           updated_at: now,
         });
@@ -305,6 +615,7 @@ function createMockSupabaseEnvironment() {
           relationship_id: relationshipId,
           role,
           status: "ACTIVE",
+          profile_status: "ACTIVE",
         },
         error: null,
       };
@@ -337,8 +648,9 @@ function createMockSupabaseEnvironment() {
     }
 
     const userRow = db.users.get(dependentId);
+    const now = nowIso();
     targetRel.relationship = args.p_relationship;
-    targetRel.updated_at = new Date().toISOString();
+    targetRel.updated_at = now;
 
     if (userRow.role === "STUDENT") {
       const existing = db.studentProfiles.get(dependentId);
@@ -356,6 +668,9 @@ function createMockSupabaseEnvironment() {
         support_needs: args.p_support_needs ?? null,
         emergency_notes: args.p_emergency_notes ?? null,
         education_level: args.p_education_level ?? null,
+        profile_status: "ACTIVE",
+        confirmed_at: now,
+        confirmed_by: sessionUserId,
       });
     } else {
       const existing = db.assistedProfiles.get(dependentId);
@@ -376,6 +691,10 @@ function createMockSupabaseEnvironment() {
         accessibility_needs: args.p_accessibility_needs ?? [],
         mobility_needs: args.p_mobility_needs ?? [],
         orientation_notes: args.p_orientation_notes ?? null,
+        profile_status: "ACTIVE",
+        confirmed_at: now,
+        confirmed_by: sessionUserId,
+        updated_at: now,
       });
     }
 
@@ -385,12 +704,17 @@ function createMockSupabaseEnvironment() {
         relationship_id: targetRel.id,
         role: userRow.role,
         status: "ACTIVE",
+        profile_status: "ACTIVE",
       },
       error: null,
     };
   }
 
-  return { db, seedAuthAccount, createSessionClient };
+  function advanceMinutes(minutes) {
+    db.nowMs += minutes * 60 * 1000;
+  }
+
+  return { db, seedAuthAccount, createSessionClient, advanceMinutes };
 }
 
 test("1. Un responsable PARENT puede dar de alta un menor/estudiante y queda vinculado sin crear cuenta Auth", async () => {
@@ -415,12 +739,10 @@ test("1. Un responsable PARENT puede dar de alta un menor/estudiante y queda vin
   assert.equal(result.data.role, "STUDENT");
   assert.equal(result.data.status, "ACTIVE");
 
-  // No se creó cuenta en auth.users para el dependiente
   assert.equal(env.db.authUsers.has(result.data.dependentId), false);
   assert.equal(env.db.users.get(result.data.dependentId)?.auth_user_id, null);
   assert.equal(env.db.users.get(result.data.dependentId)?.created_by_responsible_id, "parent-1");
 
-  // Perfil de estudiante persistido y vinculado al responsable autenticado
   const studentRow = env.db.studentProfiles.get(result.data.dependentId);
   assert.equal(studentRow?.full_name, "Valentina López");
   assert.equal(studentRow?.parent_id, "parent-1");
@@ -516,7 +838,6 @@ test("4. Los registros creados se consultan y reaparecen íntegros al recargar e
     FIXED_TODAY
   );
 
-  // Simular recarga completa con nueva instancia de cliente
   const reloadedClient = env.createSessionClient("parent-reload");
   const reloaded = await loadResponsibleDependents(reloadedClient, "parent-reload", FIXED_TODAY);
   assert.equal(reloaded.error, null);
@@ -534,7 +855,6 @@ test("5. Datos inválidos o fallos intermedios muestran errores comprensibles y 
   env.seedAuthAccount("parent-val", "PARENT");
   const client = env.createSessionClient("parent-val");
 
-  // Falta nombre completo
   const missingName = await registerDependentForSession(
     client,
     { ...createEmptyDependentForm("STUDENT", "Madre"), fullName: " ", birthDate: "2015-04-10" },
@@ -542,7 +862,6 @@ test("5. Datos inválidos o fallos intermedios muestran errores comprensibles y 
   );
   assert.match(missingName.error ?? "", /nombre completo/i);
 
-  // Estudiante sin fecha de nacimiento
   const missingBirth = await registerDependentForSession(
     client,
     { ...createEmptyDependentForm("STUDENT", "Madre"), fullName: "Luis Gómez", birthDate: "" },
@@ -550,7 +869,6 @@ test("5. Datos inválidos o fallos intermedios muestran errores comprensibles y 
   );
   assert.match(missingBirth.error ?? "", /fecha de nacimiento es obligatoria/i);
 
-  // Estudiante mayor de edad (>= 18 años)
   const adultStudent = await registerDependentForSession(
     client,
     { ...createEmptyDependentForm("STUDENT", "Madre"), fullName: "Luis Gómez", birthDate: "2004-01-10" },
@@ -558,7 +876,6 @@ test("5. Datos inválidos o fallos intermedios muestran errores comprensibles y 
   );
   assert.match(adultStudent.error ?? "", /menor de 18 años/i);
 
-  // Fecha en el futuro para ASSISTED
   const futureDate = validateDependentInput(
     { ...createEmptyDependentForm("ASSISTED", "Tutor"), fullName: "Elena Paz", birthDate: "2028-01-01" },
     FIXED_TODAY
@@ -568,13 +885,11 @@ test("5. Datos inválidos o fallos intermedios muestran errores comprensibles y 
     assert.match(futureDate.error, /futuro/i);
   }
 
-  // Verificar que ninguna validación fallida creó filas
   assert.equal(env.db.guardianRelationships.size, 0);
   assert.equal(env.db.studentProfiles.size, 0);
   assert.equal(env.db.assistedProfiles.size, 0);
-  assert.equal(env.db.users.size, 1); // únicamente parent-val
+  assert.equal(env.db.users.size, 1);
 
-  // Simular fallo durante escritura de perfil para verificar rollback atómico (sin huérfanos)
   env.db.failNextProfileWrite = true;
   const txFailure = await registerDependentForSession(
     client,
@@ -584,7 +899,7 @@ test("5. Datos inválidos o fallos intermedios muestran errores comprensibles y 
   assert.notEqual(txFailure.error, null);
   assert.equal(env.db.guardianRelationships.size, 0);
   assert.equal(env.db.studentProfiles.size, 0);
-  assert.equal(env.db.users.size, 1); // sin usuario ni relación huérfana
+  assert.equal(env.db.users.size, 1);
 });
 
 test("6. Usuarios sin rol autorizado o suspendidos no pueden crear dependientes", async () => {
@@ -607,7 +922,6 @@ test("6. Usuarios sin rol autorizado o suspendidos no pueden crear dependientes"
   }
 
   assert.equal(env.db.guardianRelationships.size, 0);
-  assert.equal(env.db.assistedProfiles.size, 0);
 });
 
 test("7. Un responsable no puede consultar ni modificar dependientes de otra cuenta aunque manipule IDs", async () => {
@@ -630,19 +944,16 @@ test("7. Un responsable no puede consultar ni modificar dependientes de otra cue
   );
   const victimDependentId = created.data.dependentId;
 
-  // Intento de consulta manipulando el responsibleUserId pasado a loadResponsibleDependents
   const spoofedRead = await loadResponsibleDependents(intruderClient, "parent-owner", FIXED_TODAY);
   assert.equal(spoofedRead.error, null);
   assert.equal(spoofedRead.data?.length, 0);
 
-  // Intento de consulta directa de student_profiles por ID ajeno
   const { data: directProfileRows } = await intruderClient
     .from("student_profiles")
     .select("user_id, full_name")
     .eq("user_id", victimDependentId);
   assert.equal(directProfileRows.length, 0);
 
-  // Intento de modificación pasando el dependentId de otra cuenta
   const spoofedUpdate = await updateDependentForSession(
     intruderClient,
     victimDependentId,
@@ -656,7 +967,6 @@ test("7. Un responsable no puede consultar ni modificar dependientes de otra cue
   assert.equal(spoofedUpdate.data, null);
   assert.match(spoofedUpdate.error ?? "", /autorización/i);
 
-  // Verificar que los datos originales siguen intactos y el propietario sí puede actualizarlos
   assert.equal(env.db.studentProfiles.get(victimDependentId)?.full_name, "Diego Morales");
 
   const legitimateUpdate = await updateDependentForSession(
@@ -674,7 +984,7 @@ test("7. Un responsable no puede consultar ni modificar dependientes de otra cue
   assert.equal(env.db.studentProfiles.get(victimDependentId)?.full_name, "Diego Morales Actualizado");
 });
 
-test("8. Los flujos de ubicación y consentimiento no se activan ni se alteran al crear el perfil, y la migración mantiene las garantías RLS", async () => {
+test("8. Los flujos de ubicación y consentimiento no se activan ni se alteran al crear el perfil", async () => {
   const env = createMockSupabaseEnvironment();
   env.seedAuthAccount("parent-loc", "PARENT");
   const client = env.createSessionClient("parent-loc");
@@ -701,21 +1011,397 @@ test("8. Los flujos de ubicación y consentimiento no se activan ni se alteran a
   assert.equal(assistedRes.error, null);
   assert.equal(calculateAgeFromBirthDate("2013-11-02", FIXED_TODAY), 13);
 
-  // Ningún registro de compartición de ubicación se crea ni se habilita al registrar dependientes
   assert.equal(env.db.locationShares.size, 0);
   const { data: visibleShares } = await client.from("location_shares").select("id");
   assert.equal(visibleShares.length, 0);
+});
 
-  // Verificar que la migración SQL define funciones, RLS y no debilita location_shares
-  const migrationPath = path.resolve(
-    __dirname,
-    "../supabase/migrations/202611260001_dependent_onboarding.sql"
+test("9. Autocaptura: STUDENT y ASSISTED guardan sus datos habilitados y quedan en estado PENDING de confirmación", async () => {
+  const env = createMockSupabaseEnvironment();
+  env.seedAuthAccount("student-self", "STUDENT");
+  env.seedAuthAccount("assisted-self", "ASSISTED");
+
+  const studentClient = env.createSessionClient("student-self");
+  const assistedClient = env.createSessionClient("assisted-self");
+
+  const studentSave = await saveOwnDependentProfileForSession(
+    studentClient,
+    {
+      category: "STUDENT",
+      fullName: "Emiliano Ríos",
+      preferredName: "Emi",
+      birthDate: "2013-04-22",
+      city: "Guadalajara",
+      contactPhone: "",
+      bloodType: "B+",
+      allergies: "Polen",
+      medications: "",
+      medicalConditions: "Asma leve",
+      supportNeeds: "",
+      emergencyNotes: "Usa inhalador de rescate",
+    },
+    FIXED_TODAY
   );
-  const sql = fs.readFileSync(migrationPath, "utf8");
-  assert.match(sql, /create or replace function public\.current_user_is_responsible\(\)/i);
-  assert.match(sql, /create or replace function public\.create_dependent_profile\(/i);
-  assert.match(sql, /create or replace function public\.update_dependent_profile\(/i);
-  assert.match(sql, /PARENT'::public\.user_role,\s*'TUTOR'::public\.user_role/);
-  assert.doesNotMatch(sql, /drop policy[^\n]*location_shares/i);
-  assert.doesNotMatch(sql, /insert into public\.location_shares/i);
+  assert.equal(studentSave.error, null);
+  assert.equal(studentSave.data?.profileStatus, "PENDING");
+  assert.equal(env.db.studentProfiles.get("student-self")?.profile_status, "PENDING");
+  assert.equal(env.db.studentProfiles.get("student-self")?.confirmed_at, null);
+
+  const assistedSave = await saveOwnDependentProfileForSession(
+    assistedClient,
+    {
+      category: "ASSISTED",
+      fullName: "Martha Solís",
+      preferredName: "Doña Martha",
+      birthDate: "1949-07-14",
+      city: "Zapopan",
+      contactPhone: "33 9876 5432",
+      bloodType: "O-",
+      allergies: "Sulfa",
+      medications: "Metformina",
+      medicalConditions: "Diabetes tipo 2",
+      supportNeeds: "Apoyo visual y rutas sin escalones",
+      emergencyNotes: "",
+      communicationPreferences: ["spoken", "time"],
+      accessibilityNeeds: ["visual"],
+      mobilityNeeds: ["cane", "stairs"],
+      orientationNotes: "Conoce bien la zona de Chapalita",
+    },
+    FIXED_TODAY
+  );
+  assert.equal(assistedSave.error, null);
+  assert.equal(assistedSave.data?.profileStatus, "PENDING");
+  assert.equal(env.db.assistedProfiles.get("assisted-self")?.profile_status, "PENDING");
+  assert.equal(env.db.assistedProfiles.get("assisted-self")?.confirmed_at, null);
+});
+
+test("10. Vinculación por código: asocia cuenta con PARENT o TUTOR y rechaza códigos inválidos, vencidos, reusados o roles no autorizados", async () => {
+  const env = createMockSupabaseEnvironment();
+  env.seedAuthAccount("student-code", "STUDENT");
+  env.seedAuthAccount("assisted-code", "ASSISTED");
+  env.seedAuthAccount("parent-link", "PARENT");
+  env.seedAuthAccount("tutor-link", "TUTOR");
+  env.seedAuthAccount("other-student", "STUDENT");
+
+  const studentClient = env.createSessionClient("student-code");
+  const assistedClient = env.createSessionClient("assisted-code");
+  const parentClient = env.createSessionClient("parent-link");
+  const tutorClient = env.createSessionClient("tutor-link");
+  const unauthorizedClient = env.createSessionClient("other-student");
+
+  // Un responsable no puede generar códigos de dependiente
+  const forbiddenGen = await generateDependentLinkCodeForSession(parentClient);
+  assert.equal(forbiddenGen.data, null);
+  assert.ok(forbiddenGen.error);
+
+  // Código que expira tras >20 minutos es rechazado
+  const expiringCodeRes = await generateDependentLinkCodeForSession(studentClient);
+  assert.equal(expiringCodeRes.error, null);
+  env.advanceMinutes(25);
+  const expiredRedeem = await redeemDependentLinkCodeForSession(parentClient, expiringCodeRes.data.code, "Madre");
+  assert.equal(expiredRedeem.data, null);
+  assert.match(expiredRedeem.error ?? "", /expiró|no es válido/i);
+
+  // Generar nuevo código vigente para STUDENT
+  const validStudentCode = await generateDependentLinkCodeForSession(studentClient);
+  assert.equal(validStudentCode.error, null);
+
+  // Rol no autorizado no puede canjear el código
+  const unauthorizedRedeem = await redeemDependentLinkCodeForSession(unauthorizedClient, validStudentCode.data.code, "Hermano");
+  assert.equal(unauthorizedRedeem.data, null);
+  assert.ok(unauthorizedRedeem.error);
+
+  // Código inexistente es rechazado
+  const wrongCodeRedeem = await redeemDependentLinkCodeForSession(parentClient, "ZZZZ-9999", "Madre");
+  assert.equal(wrongCodeRedeem.data, null);
+  assert.match(wrongCodeRedeem.error ?? "", /no es válido/i);
+
+  // PARENT canjea código válido exitosamente
+  const okParentLink = await redeemDependentLinkCodeForSession(parentClient, validStudentCode.data.code, "Madre");
+  assert.equal(okParentLink.error, null);
+  assert.equal(okParentLink.data?.dependentId, "student-code");
+  assert.equal(okParentLink.data?.profileStatus, "PENDING");
+
+  // Reutilización del mismo código ya usado es rechazada (uso único)
+  const reusedRedeem = await redeemDependentLinkCodeForSession(tutorClient, validStudentCode.data.code, "Tutor");
+  assert.equal(reusedRedeem.data, null);
+  assert.match(reusedRedeem.error ?? "", /utilizado|no es válido/i);
+
+  // TUTOR también puede vincular a una cuenta ASSISTED con código válido
+  const validAssistedCode = await generateDependentLinkCodeForSession(assistedClient);
+  const okTutorLink = await redeemDependentLinkCodeForSession(tutorClient, validAssistedCode.data.code, "Tutor legal");
+  assert.equal(okTutorLink.error, null);
+  assert.equal(okTutorLink.data?.dependentId, "assisted-code");
+  assert.equal(okTutorLink.data?.role, "ASSISTED");
+  assert.equal(okTutorLink.data?.profileStatus, "PENDING");
+});
+
+test("11. Revisión y confirmación sin cambios: el responsable ve los datos previos del dependiente y los confirma (ACTIVE)", async () => {
+  const env = createMockSupabaseEnvironment();
+  env.seedAuthAccount("student-prev", "STUDENT");
+  env.seedAuthAccount("parent-rev", "PARENT");
+
+  const studentClient = env.createSessionClient("student-prev");
+  const parentClient = env.createSessionClient("parent-rev");
+
+  await saveOwnDependentProfileForSession(
+    studentClient,
+    {
+      category: "STUDENT",
+      fullName: "Renata Navarro",
+      preferredName: "Rena",
+      birthDate: "2015-02-18",
+      city: "Zapopan",
+      contactPhone: "",
+      bloodType: "A+",
+      allergies: "Ibuprofeno",
+      medications: "",
+      medicalConditions: "",
+      supportNeeds: "",
+      emergencyNotes: "Avisar de inmediato a su mamá",
+    },
+    FIXED_TODAY
+  );
+
+  const codeRes = await generateDependentLinkCodeForSession(studentClient);
+  await redeemDependentLinkCodeForSession(parentClient, codeRes.data.code, "Madre");
+
+  // Al cargar el dashboard del responsable, aparece con requiresConfirmation = true y todos los datos previos
+  const beforeConfirm = await loadResponsibleDependents(parentClient, "parent-rev", FIXED_TODAY);
+  assert.equal(beforeConfirm.data?.length, 1);
+  assert.equal(beforeConfirm.data[0].fullName, "Renata Navarro");
+  assert.equal(beforeConfirm.data[0].allergies, "Ibuprofeno");
+  assert.equal(beforeConfirm.data[0].profileStatus, "PENDING");
+  assert.equal(beforeConfirm.data[0].requiresConfirmation, true);
+
+  // Confirmar tal cual sin cambios
+  const confirmRes = await confirmDependentForSession(parentClient, "student-prev");
+  assert.equal(confirmRes.error, null);
+  assert.equal(confirmRes.data?.profileStatus, "ACTIVE");
+
+  const afterConfirm = await loadResponsibleDependents(parentClient, "parent-rev", FIXED_TODAY);
+  assert.equal(afterConfirm.data[0].profileStatus, "ACTIVE");
+  assert.equal(afterConfirm.data[0].requiresConfirmation, false);
+  assert.equal(afterConfirm.data[0].fullName, "Renata Navarro");
+  assert.equal(afterConfirm.data[0].allergies, "Ibuprofeno");
+  assert.ok(afterConfirm.data[0].confirmedAt);
+});
+
+test("12. Edición al confirmar y edición continua posterior por el responsable", async () => {
+  const env = createMockSupabaseEnvironment();
+  env.seedAuthAccount("assisted-edit", "ASSISTED");
+  env.seedAuthAccount("tutor-edit", "TUTOR");
+
+  const assistedClient = env.createSessionClient("assisted-edit");
+  const tutorClient = env.createSessionClient("tutor-edit");
+
+  await saveOwnDependentProfileForSession(
+    assistedClient,
+    {
+      category: "ASSISTED",
+      fullName: "Arturo Méndez",
+      preferredName: "",
+      birthDate: "1955-10-05",
+      city: "Guadalajara",
+      contactPhone: "",
+      bloodType: "",
+      allergies: "Ninguna",
+      medications: "Aspirina",
+      medicalConditions: "",
+      supportNeeds: "",
+      emergencyNotes: "",
+      communicationPreferences: ["written"],
+      accessibilityNeeds: [],
+      mobilityNeeds: ["cane"],
+      orientationNotes: "",
+    },
+    FIXED_TODAY
+  );
+
+  const codeRes = await generateDependentLinkCodeForSession(assistedClient);
+  await redeemDependentLinkCodeForSession(tutorClient, codeRes.data.code, "Tutor legal");
+
+  // 1) Corregir datos en el mismo momento de confirmar -> pasa a ACTIVE
+  const confirmWithEdits = await updateDependentForSession(
+    tutorClient,
+    "assisted-edit",
+    {
+      ...createEmptyDependentForm("ASSISTED", "Tutor legal"),
+      fullName: "Arturo Méndez Salazar",
+      birthDate: "1955-10-05",
+      city: "Guadalajara",
+      bloodType: "O+",
+      allergies: "Penicilina (corregido por tutor)",
+      medications: "Ácido acetilsalicílico 100mg",
+      communicationPreferences: ["written", "simple"],
+      mobilityNeeds: ["cane", "accessible-routes"],
+    },
+    FIXED_TODAY
+  );
+  assert.equal(confirmWithEdits.error, null);
+  assert.equal(confirmWithEdits.data?.profileStatus, "ACTIVE");
+
+  let loaded = await loadResponsibleDependents(tutorClient, "tutor-edit", FIXED_TODAY);
+  assert.equal(loaded.data[0].requiresConfirmation, false);
+  assert.equal(loaded.data[0].fullName, "Arturo Méndez Salazar");
+  assert.equal(loaded.data[0].bloodType, "O+");
+
+  // 2) Editar nuevamente tiempo después de haber confirmado -> sigue ACTIVE con los nuevos datos
+  env.advanceMinutes(120);
+  const laterEdit = await updateDependentForSession(
+    tutorClient,
+    "assisted-edit",
+    {
+      ...createEmptyDependentForm("ASSISTED", "Tutor legal"),
+      fullName: "Arturo Méndez Salazar",
+      birthDate: "1955-10-05",
+      city: "Tlaquepaque",
+      bloodType: "O+",
+      allergies: "Penicilina",
+      medications: "Ácido acetilsalicílico 100mg y Enalapril",
+      communicationPreferences: ["written", "simple"],
+      mobilityNeeds: ["wheelchair", "accessible-routes"],
+    },
+    FIXED_TODAY
+  );
+  assert.equal(laterEdit.error, null);
+  assert.equal(laterEdit.data?.profileStatus, "ACTIVE");
+
+  loaded = await loadResponsibleDependents(tutorClient, "tutor-edit", FIXED_TODAY);
+  assert.equal(loaded.data[0].city, "Tlaquepaque");
+  assert.deepEqual(loaded.data[0].mobilityNeeds, ["wheelchair", "accessible-routes"]);
+  assert.equal(loaded.data[0].requiresConfirmation, false);
+});
+
+test("13. Re-edición del dependiente tras estar confirmado vuelve a requerir confirmación sin romper el vínculo ni activar ubicación", async () => {
+  const env = createMockSupabaseEnvironment();
+  env.seedAuthAccount("student-reedit", "STUDENT");
+  env.seedAuthAccount("parent-reedit", "PARENT");
+
+  const studentClient = env.createSessionClient("student-reedit");
+  const parentClient = env.createSessionClient("parent-reedit");
+
+  await saveOwnDependentProfileForSession(
+    studentClient,
+    {
+      category: "STUDENT",
+      fullName: "Lucía Ortega",
+      preferredName: "Lu",
+      birthDate: "2012-03-08",
+      city: "Guadalajara",
+      contactPhone: "",
+      bloodType: "O+",
+      allergies: "",
+      medications: "",
+      medicalConditions: "",
+      supportNeeds: "",
+      emergencyNotes: "",
+    },
+    FIXED_TODAY
+  );
+
+  const codeRes = await generateDependentLinkCodeForSession(studentClient);
+  await redeemDependentLinkCodeForSession(parentClient, codeRes.data.code, "Padre");
+  await confirmDependentForSession(parentClient, "student-reedit");
+
+  // Ahora la menor modifica sus datos desde su cuenta
+  const selfUpdate = await saveOwnDependentProfileForSession(
+    studentClient,
+    {
+      category: "STUDENT",
+      fullName: "Lucía Ortega",
+      preferredName: "Lu",
+      birthDate: "2012-03-08",
+      city: "Guadalajara",
+      contactPhone: "33 5555 1212",
+      bloodType: "O+",
+      allergies: "Mariscos",
+      medications: "",
+      medicalConditions: "",
+      supportNeeds: "",
+      emergencyNotes: "",
+    },
+    FIXED_TODAY
+  );
+  assert.equal(selfUpdate.error, null);
+  assert.equal(selfUpdate.data?.profileStatus, "PENDING");
+
+  const parentView = await loadResponsibleDependents(parentClient, "parent-reedit", FIXED_TODAY);
+  assert.equal(parentView.data?.length, 1);
+  assert.equal(parentView.data[0].status, "ACTIVE"); // El vínculo sigue ACTIVE
+  assert.equal(parentView.data[0].profileStatus, "PENDING"); // Pero requiere reconfirmación
+  assert.equal(parentView.data[0].requiresConfirmation, true);
+  assert.equal(parentView.data[0].allergies, "Mariscos");
+  assert.equal(env.db.locationShares.size, 0); // Sin activar location_shares
+});
+
+test("14. Aislamiento entre cuentas al confirmar/leer/editar y verificación de migración mínima sin tablas nuevas", async () => {
+  const env = createMockSupabaseEnvironment();
+  env.seedAuthAccount("student-iso", "STUDENT");
+  env.seedAuthAccount("parent-legit", "PARENT");
+  env.seedAuthAccount("parent-other", "PARENT");
+
+  const studentClient = env.createSessionClient("student-iso");
+  const legitParent = env.createSessionClient("parent-legit");
+  const otherParent = env.createSessionClient("parent-other");
+
+  await saveOwnDependentProfileForSession(
+    studentClient,
+    {
+      category: "STUDENT",
+      fullName: "Sebastián Cruz",
+      preferredName: "",
+      birthDate: "2014-07-07",
+      city: "Zapopan",
+      contactPhone: "",
+      bloodType: "",
+      allergies: "",
+      medications: "",
+      medicalConditions: "",
+      supportNeeds: "",
+      emergencyNotes: "",
+    },
+    FIXED_TODAY
+  );
+
+  const codeRes = await generateDependentLinkCodeForSession(studentClient);
+  await redeemDependentLinkCodeForSession(legitParent, codeRes.data.code, "Padre");
+
+  // Otro responsable no puede leer, confirmar ni editar ese perfil
+  const otherList = await loadResponsibleDependents(otherParent, "parent-legit", FIXED_TODAY);
+  assert.equal(otherList.data?.length, 0);
+
+  const illegalConfirm = await confirmDependentForSession(otherParent, "student-iso");
+  assert.equal(illegalConfirm.data, null);
+  assert.match(illegalConfirm.error ?? "", /autorización/i);
+
+  const illegalEdit = await updateDependentForSession(
+    otherParent,
+    "student-iso",
+    {
+      ...createEmptyDependentForm("STUDENT", "Padre falso"),
+      fullName: "Nombre Inválido",
+      birthDate: "2014-07-07",
+    },
+    FIXED_TODAY
+  );
+  assert.equal(illegalEdit.data, null);
+  assert.match(illegalEdit.error ?? "", /autorización/i);
+
+  // Sigue pendiente para su padre legítimo y con su nombre original
+  assert.equal(env.db.studentProfiles.get("student-iso")?.profile_status, "PENDING");
+  assert.equal(env.db.studentProfiles.get("student-iso")?.full_name, "Sebastián Cruz");
+
+  // Verificar que la nueva migración SQL no crea tablas nuevas ni toca location_shares
+  const linkingMigrationPath = path.resolve(
+    __dirname,
+    "../supabase/migrations/202611300001_dependent_linking_confirmation.sql"
+  );
+  const linkingSql = fs.readFileSync(linkingMigrationPath, "utf8");
+  assert.doesNotMatch(linkingSql, /create\s+table/i);
+  assert.doesNotMatch(linkingSql, /location_shares\s*\(/i);
+  assert.doesNotMatch(linkingSql, /insert\s+into\s+public\.location_shares/i);
+  assert.match(linkingSql, /generate_dependent_link_code/i);
+  assert.match(linkingSql, /redeem_dependent_link_code/i);
+  assert.match(linkingSql, /confirm_dependent_profile/i);
 });

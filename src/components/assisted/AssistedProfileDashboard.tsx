@@ -1,11 +1,18 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { HeartHandshake, LogOut, MapPin, Save, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Copy, HeartHandshake, KeyRound, LogOut, MapPin, Save, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase/client";
 import LocationSharingPanel from "@/components/location/LocationSharingPanel";
+import {
+  generateDependentLinkCodeForSession,
+  saveOwnDependentProfileForSession,
+  type DependentLinkCodeData,
+  type DependentSupabaseClient,
+  type ProfileConfirmationStatus,
+} from "@/lib/dependents";
 
 type AssistedForm = {
   fullName: string;
@@ -23,6 +30,11 @@ type AssistedForm = {
   accessibilityNeeds: string[];
   mobilityNeeds: string[];
   orientationNotes: string;
+};
+
+type Relationship = {
+  relationship: string;
+  status: "PENDING" | "ACTIVE" | "PAUSED" | "REVOKED";
 };
 
 const emptyForm: AssistedForm = {
@@ -70,7 +82,11 @@ const mobilityOptions = [
 export default function AssistedProfileDashboard() {
   const { user, signOut } = useAuth();
   const [form, setForm] = useState<AssistedForm>(emptyForm);
-  const [status, setStatus] = useState<"INCOMPLETE" | "PENDING" | "ACTIVE">("INCOMPLETE");
+  const [status, setStatus] = useState<ProfileConfirmationStatus>("INCOMPLETE");
+  const [relationship, setRelationship] = useState<Relationship | null>(null);
+  const [linkCodeData, setLinkCodeData] = useState<DependentLinkCodeData | null>(null);
+  const [isGeneratingCode, setIsGeneratingCode] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -85,11 +101,20 @@ export default function AssistedProfileDashboard() {
     const userName = user.name;
 
     async function loadProfile() {
-      const { data, error: loadError } = await createClient()
-        .from("assisted_profiles")
-        .select("full_name, preferred_name, birth_date, city, contact_phone, blood_type, allergies, medications, medical_conditions, support_needs, emergency_notes, communication_preferences, accessibility_needs, mobility_needs, orientation_notes, profile_status")
-        .eq("user_id", userId)
-        .maybeSingle();
+      const supabase = createClient();
+      const [{ data, error: loadError }, { data: relationships }] = await Promise.all([
+        supabase
+          .from("assisted_profiles")
+          .select("full_name, preferred_name, birth_date, city, contact_phone, blood_type, allergies, medications, medical_conditions, support_needs, emergency_notes, communication_preferences, accessibility_needs, mobility_needs, orientation_notes, profile_status")
+          .eq("user_id", userId)
+          .maybeSingle(),
+        supabase
+          .from("guardian_relationships")
+          .select("relationship, status")
+          .eq("dependent_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(1),
+      ]);
 
       if (loadError) {
         setError("No se pudo cargar tu información. Verifica que el perfil ASSISTED esté configurado en Supabase.");
@@ -115,6 +140,8 @@ export default function AssistedProfileDashboard() {
       } else {
         setForm((current) => ({ ...current, fullName: userName }));
       }
+      const currentRel = relationships?.[0];
+      if (currentRel) setRelationship({ relationship: currentRel.relationship, status: currentRel.status });
       setIsLoading(false);
     }
 
@@ -149,32 +176,57 @@ export default function AssistedProfileDashboard() {
     setIsSaving(true);
     setMessage(null);
     setError(null);
-    const { error: saveError } = await createClient().from("assisted_profiles").upsert({
-      user_id: user.id,
-      full_name: form.fullName.trim(),
-      preferred_name: form.preferredName.trim() || null,
-      birth_date: form.birthDate || null,
-      city: form.city.trim() || null,
-      contact_phone: form.contactPhone.trim() || null,
-      blood_type: form.bloodType || null,
-      allergies: form.allergies.trim() || null,
-      medications: form.medications.trim() || null,
-      medical_conditions: form.medicalConditions.trim() || null,
-      support_needs: form.supportNeeds.trim() || null,
-      emergency_notes: form.emergencyNotes.trim() || null,
-      communication_preferences: form.communicationPreferences,
-      accessibility_needs: form.accessibilityNeeds,
-      mobility_needs: form.mobilityNeeds,
-      orientation_notes: form.orientationNotes.trim() || null,
-      profile_status: "ACTIVE",
-    }, { onConflict: "user_id" });
+    const result = await saveOwnDependentProfileForSession(
+      createClient() as unknown as DependentSupabaseClient,
+      {
+        category: "ASSISTED",
+        fullName: form.fullName,
+        preferredName: form.preferredName,
+        birthDate: form.birthDate,
+        city: form.city,
+        contactPhone: form.contactPhone,
+        bloodType: form.bloodType,
+        allergies: form.allergies,
+        medications: form.medications,
+        medicalConditions: form.medicalConditions,
+        supportNeeds: form.supportNeeds,
+        emergencyNotes: form.emergencyNotes,
+        communicationPreferences: form.communicationPreferences,
+        accessibilityNeeds: form.accessibilityNeeds,
+        mobilityNeeds: form.mobilityNeeds,
+        orientationNotes: form.orientationNotes,
+      }
+    );
     setIsSaving(false);
-    if (saveError) {
-      setError("No se pudo guardar tu información. Inténtalo nuevamente.");
+    if (result.error) {
+      setError(result.error);
       return;
     }
-    setStatus("ACTIVE");
-    setMessage("Tu información se guardó correctamente.");
+    setStatus("PENDING");
+    setMessage("Tu información se guardó y quedó pendiente de revisión y confirmación por tu persona responsable.");
+  }
+
+  async function handleGenerateLinkCode() {
+    if (isGeneratingCode) return;
+    setIsGeneratingCode(true);
+    setError(null);
+    setMessage(null);
+    setCopiedCode(false);
+    const result = await generateDependentLinkCodeForSession(
+      createClient() as unknown as DependentSupabaseClient
+    );
+    setIsGeneratingCode(false);
+    if (result.error || !result.data) {
+      setError(result.error ?? "No se pudo generar el código de vinculación.");
+      return;
+    }
+    setLinkCodeData(result.data);
+  }
+
+  async function copyLinkCode() {
+    if (!linkCodeData?.code || !navigator.clipboard) return;
+    await navigator.clipboard.writeText(linkCodeData.code);
+    setCopiedCode(true);
   }
 
   async function handleSignOut() {
@@ -184,6 +236,12 @@ export default function AssistedProfileDashboard() {
 
   if (!user?.id || isLoading) return <main className="flex min-h-dvh items-center justify-center bg-brand-dark text-sm text-gray-400">Cargando tu perfil...</main>;
 
+  const statusText = status === "ACTIVE"
+    ? "Confirmado por responsable"
+    : status === "PENDING"
+      ? "Pendiente de confirmación"
+      : "Información pendiente";
+
   return (
     <main className="min-h-dvh bg-brand-dark px-4 py-5 text-gray-200 sm:px-8 sm:py-8">
       <div className="mx-auto max-w-5xl">
@@ -191,7 +249,7 @@ export default function AssistedProfileDashboard() {
           <div>
             <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-accent-green">Perfil de apoyo</p>
             <h1 className="mt-2 font-display text-3xl text-white sm:text-4xl">Tu seguridad, paso a paso</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-400">Administra la información que puede ayudar a tus responsables a apoyarte. Puedes dejar vacíos los campos que no necesites.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-400">Administra la información que puede ayudar a tus responsables a apoyarte. Cuando guardes cambios, tu persona responsable los revisará y confirmará.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link href="/?view=map" className="inline-flex items-center gap-2 rounded-lg bg-accent-green px-3 py-2 text-sm font-semibold text-brand-dark hover:bg-emerald-300"><MapPin size={16} /> Volver al mapa</Link>
@@ -201,9 +259,23 @@ export default function AssistedProfileDashboard() {
 
         <section className="mt-6 grid gap-4 sm:grid-cols-3">
           <Summary icon={<HeartHandshake size={18} />} label="Hola" value={displayName} />
-          <Summary icon={<ShieldCheck size={18} />} label="Estado del perfil" value={status === "ACTIVE" ? "Información guardada" : "Información pendiente"} />
+          <Summary icon={<ShieldCheck size={18} />} label="Estado del perfil" value={statusText} />
           <Summary icon={<MapPin size={18} />} label="Privacidad" value="La ubicación no se comparte por defecto" />
         </section>
+
+        {status === "PENDING" && (
+          <div className="mt-4 flex gap-3 rounded-xl border border-accent-yellow/30 bg-accent-yellow/10 p-4">
+            <AlertTriangle className="mt-0.5 shrink-0 text-accent-yellow" size={18} />
+            <div>
+              <p className="text-sm font-semibold text-white">Datos pendientes de confirmación</p>
+              <p className="mt-1 text-xs leading-5 text-gray-300">
+                {relationship?.status === "ACTIVE"
+                  ? "Tu persona responsable vinculada revisará y confirmará los datos capturados (y podrá ajustarlos si es necesario)."
+                  : "Genera un código de vinculación abajo y compártelo con tu padre, madre o tutor responsable para que confirme tu perfil."}
+              </p>
+            </div>
+          </div>
+        )}
 
         {(message || error) && <p role={error ? "alert" : "status"} className={`mt-4 rounded-lg border px-4 py-3 text-sm ${error ? "border-accent-red/30 bg-accent-red/10 text-accent-red" : "border-accent-green/30 bg-accent-green/10 text-accent-green"}`}>{error ?? message}</p>}
 
@@ -221,7 +293,20 @@ export default function AssistedProfileDashboard() {
 
           <Section title="Salud y necesidades" description="Comparte solo lo necesario para recibir apoyo en una emergencia.">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Tipo de sangre" value={form.bloodType} onChange={(value) => updateField("bloodType", value)} placeholder="Ej. O positivo" />
+              <label className="block text-sm text-gray-300">
+                <span className="mb-1.5 block">Tipo de sangre</span>
+                <select value={form.bloodType} onChange={(event) => updateField("bloodType", event.target.value)} className="min-h-11 w-full rounded-lg border border-brand-border bg-brand-dark px-3 py-2 text-sm text-white outline-none focus:border-accent-green">
+                  <option value="">No especificado</option>
+                  <option value="A+">A+</option>
+                  <option value="A-">A-</option>
+                  <option value="B+">B+</option>
+                  <option value="B-">B-</option>
+                  <option value="AB+">AB+</option>
+                  <option value="AB-">AB-</option>
+                  <option value="O+">O+</option>
+                  <option value="O-">O-</option>
+                </select>
+              </label>
               <TextArea label="Alergias" value={form.allergies} onChange={(value) => updateField("allergies", value)} />
               <TextArea label="Medicamentos importantes" value={form.medications} onChange={(value) => updateField("medications", value)} />
               <TextArea label="Condiciones relevantes" value={form.medicalConditions} onChange={(value) => updateField("medicalConditions", value)} />
@@ -242,12 +327,54 @@ export default function AssistedProfileDashboard() {
           </Section>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs leading-5 text-gray-500">Tus responsables y permisos se administran mediante una vinculación autorizada.</p>
+            <p className="text-xs leading-5 text-gray-500">Al guardar, tu persona responsable deberá confirmar los datos actualizados.</p>
             <button type="submit" disabled={isSaving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent-green px-5 py-3 text-sm font-semibold text-brand-dark hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"><Save size={17} /> {isSaving ? "Guardando..." : "Guardar información"}</button>
           </div>
         </form>
 
         <section className="mt-8 rounded-2xl border border-brand-border bg-brand-panel p-5 sm:p-8">
+          <h2 className="font-display text-2xl text-white">Vinculación con persona responsable</h2>
+          <p className="mt-1 text-sm leading-6 text-gray-400">
+            {relationship?.status === "ACTIVE"
+              ? `Tu perfil está vinculado activamente (${relationship.relationship}). Tu responsable puede revisar y actualizar esta información.`
+              : "Genera un código temporal de un solo uso para que tu padre, madre, tutor o cuidador responsable vincule tu cuenta y confirme tus datos."}
+          </p>
+          {relationship?.status !== "ACTIVE" && (
+            <div className="mt-4">
+              <button
+                type="button"
+                disabled={isGeneratingCode}
+                onClick={() => void handleGenerateLinkCode()}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-accent-green/50 px-4 py-2.5 text-xs font-semibold text-accent-green hover:bg-accent-green/10 disabled:opacity-50"
+              >
+                <KeyRound size={15} />
+                {isGeneratingCode ? "Generando código..." : linkCodeData ? "Generar nuevo código" : "Generar código de vinculación"}
+              </button>
+              {linkCodeData && (
+                <div className="mt-3 rounded-xl border border-accent-green/30 bg-accent-green/10 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="block text-[11px] uppercase tracking-wider text-gray-400">Código temporal (uso único)</span>
+                      <strong className="mt-0.5 block font-mono text-xl tracking-[0.18em] text-white">{linkCodeData.code}</strong>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void copyLinkCode()}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-brand-border bg-brand-panel px-3 py-1.5 text-xs text-gray-300 hover:text-white"
+                    >
+                      <Copy size={13} /> {copiedCode ? "Copiado" : "Copiar"}
+                    </button>
+                  </div>
+                  <p className="mt-2 text-xs text-gray-400">
+                    Válido hasta las {new Date(linkCodeData.expiresAt).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}. Compártelo solo con tu persona responsable.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
+        <section className="mt-6 rounded-2xl border border-brand-border bg-brand-panel p-5 sm:p-8">
           <div className="flex gap-3"><ShieldCheck className="mt-0.5 text-accent-green" size={20} /><div><h2 className="font-display text-2xl text-white">Ubicación y apoyo</h2><p className="mt-1 text-sm leading-6 text-gray-400">Tu ubicación solo se comparte con responsables autorizados. Puedes pausarla cuando el permiso esté activo.</p></div></div>
           <LocationSharingPanel userId={user.id} />
         </section>
