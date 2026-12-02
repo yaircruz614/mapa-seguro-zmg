@@ -31,7 +31,7 @@ function StatCard({ value, label, colorClass }: StatCardProps) {
       <div className={`font-mono text-[22px] font-bold mb-0.5 transition-transform ${colorClass} ${pop ? "animate-count-pop" : ""}`}>
         {value}
       </div>
-      <div className="text-[11px] text-[#a0a4b0]">{label}</div>
+      <div className="text-[11px] text-gray-600">{label}</div>
     </div>
   );
 }

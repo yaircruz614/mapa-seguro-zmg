@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase/client";
 import LocationSharingPanel from "@/components/location/LocationSharingPanel";
+import GuardianDestinationsPanel from "@/components/location/GuardianDestinationsPanel";
 import ProfileEditControls from "@/components/profile/ProfileEditControls";
 import { generateDependentLinkCodeAction } from "@/app/parent/actions";
 import {
@@ -367,6 +368,9 @@ export default function StudentProfileDashboard() {
           <section className="rounded-2xl border border-brand-border bg-brand-panel p-5 sm:p-8">
             <SectionHeading icon={<LockKeyhole size={20} />} title="Privacidad y seguridad" detail="Puedes consultar el estado; los permisos sensibles requieren autorización del responsable." />
             <div className="mt-5 grid gap-3 sm:grid-cols-2"><InfoRow title="Ubicación" detail={relationship?.status === "ACTIVE" ? "Se mostrará solo con autorización explícita." : "Pendiente de vinculación."} /><InfoRow title="Alertas y ayuda" detail="Las instrucciones importantes aparecerán aquí cuando estén disponibles." /></div>
+            <div className="mt-6">
+              <GuardianDestinationsPanel dependentId={user?.id ?? ""} />
+            </div>
             <LocationSharingPanel userId={user?.id ?? ""} />
           </section>
         </form>

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase/client";
 import LocationSharingPanel from "@/components/location/LocationSharingPanel";
+import GuardianDestinationsPanel from "@/components/location/GuardianDestinationsPanel";
 import ProfileEditControls from "@/components/profile/ProfileEditControls";
 import { generateDependentLinkCodeAction } from "@/app/parent/actions";
 import {
@@ -423,6 +424,8 @@ export default function AssistedProfileDashboard() {
             </div>
           )}
         </section>
+
+        <GuardianDestinationsPanel dependentId={user.id} />
 
         <section className="mt-6 rounded-2xl border border-brand-border bg-brand-panel p-5 sm:p-8">
           <div className="flex gap-3"><ShieldCheck className="mt-0.5 text-accent-green" size={20} /><div><h2 className="font-display text-2xl text-white">Ubicación y apoyo</h2><p className="mt-1 text-sm leading-6 text-gray-400">Tu ubicación solo se comparte con responsables autorizados. Puedes pausarla cuando el permiso esté activo.</p></div></div>

@@ -152,6 +152,7 @@ export default function ResponsibleDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [requestingDependentId, setRequestingDependentId] = useState<string | null>(null);
+  const [revokingLocationId, setRevokingLocationId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -742,6 +743,39 @@ export default function ResponsibleDashboard() {
     ]);
     setRequestingDependentId(null);
     setMessage("La solicitud de ubicación quedó pendiente de autorización.");
+  }
+
+  async function revokeLocationShare(location: LocationShare, dependentName: string) {
+    if (revokingLocationId || !isAuthorizedRole) return;
+    if (!window.confirm(`¿Revocar el permiso de ubicación de ${dependentName}? Se eliminarán las últimas coordenadas compartidas.`)) return;
+
+    setRevokingLocationId(location.id);
+    setError(null);
+    const { error: revokeError } = await createClient().rpc("revoke_location_share", {
+      requested_share_id: location.id,
+    });
+    setRevokingLocationId(null);
+    if (revokeError) {
+      setError("No se pudo revocar el permiso de ubicación. Verifica que la vinculación siga activa.");
+      return;
+    }
+
+    setLocations((current) =>
+      current.map((item) =>
+        item.id === location.id
+          ? {
+              ...item,
+              isEnabled: false,
+              status: "REVOKED",
+              latitude: null,
+              longitude: null,
+              accuracy: null,
+              lastUpdatedAt: null,
+            }
+          : item
+      )
+    );
+    setMessage(`Se revocó el permiso de ubicación de ${dependentName}.`);
   }
 
   if (isAuthLoading || isLoading) {
@@ -1738,6 +1772,17 @@ export default function ResponsibleDashboard() {
                         >
                           <MapPin size={14} /> Ver en el mapa
                         </Link>
+                      )}
+                      {location && location.status !== "REVOKED" && location.status !== "EXPIRED" && (
+                        <button
+                          type="button"
+                          disabled={revokingLocationId !== null}
+                          onClick={() => void revokeLocationShare(location, dependent.displayName)}
+                          className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-accent-red/50 bg-white px-3 py-2 text-sm font-semibold text-accent-red transition hover:bg-accent-red/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-red disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <X size={15} />
+                          {revokingLocationId === location.id ? "Revocando..." : "Revocar permiso"}
+                        </button>
                       )}
                     </article>
                   );

@@ -23,6 +23,11 @@ import {
   isProfileSaveConfirmed,
   PROFILE_SAVE_CONFIRM_WORD,
 } from "../src/lib/profile-edit.ts";
+import {
+  getGuardianDestinationStatusLabel,
+  getGuardianDestinationTransition,
+  isGuardianDestinationExpired,
+} from "../src/lib/guardian-destinations.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXED_TODAY = new Date(2026, 10, 26); // 2026-11-26
@@ -1484,4 +1489,54 @@ test("16. Protección contra edición accidental (palabra GUARDAR) y retorno des
   assert.match(sidebarCode, /href="\/student\/explore"/);
   assert.match(sidebarCode, /role === UserRole\.ASSISTED/);
   assert.match(sidebarCode, /href="\/assisted\/profile"/);
+});
+
+test("17. Los destinos del responsable avanzan de pendiente a llegada, y la UI incluye controles accesibles", () => {
+  assert.deepEqual(getGuardianDestinationTransition("PENDING"), {
+    status: "ACCEPTED",
+    timestamp: "accepted_at",
+    actionLabel: "Aceptar destino",
+  });
+  assert.deepEqual(getGuardianDestinationTransition("ACCEPTED"), {
+    status: "IN_PROGRESS",
+    timestamp: "started_at",
+    actionLabel: "Iniciar recorrido",
+  });
+  assert.deepEqual(getGuardianDestinationTransition("IN_PROGRESS"), {
+    status: "ARRIVED",
+    timestamp: "arrived_at",
+    actionLabel: "Marcar llegada",
+  });
+  assert.equal(getGuardianDestinationTransition("ARRIVED"), null);
+  assert.equal(getGuardianDestinationTransition("CANCELLED"), null);
+  assert.equal(getGuardianDestinationTransition("EXPIRED"), null);
+
+  const now = Date.parse("2026-12-01T12:00:00.000Z");
+  assert.equal(isGuardianDestinationExpired("2026-12-01T12:01:00.000Z", now), false);
+  assert.equal(isGuardianDestinationExpired("2026-12-01T12:00:00.000Z", now), true);
+  assert.equal(isGuardianDestinationExpired("invalid-date", now), true);
+  assert.equal(getGuardianDestinationStatusLabel("PENDING", true), "Vencido");
+  assert.equal(getGuardianDestinationStatusLabel("ARRIVED", true), "Llegaste");
+
+  const studentPath = path.resolve(__dirname, "../src/components/student/StudentProfileDashboard.tsx");
+  const assistedPath = path.resolve(__dirname, "../src/components/assisted/AssistedProfileDashboard.tsx");
+  const destinationPanelPath = path.resolve(__dirname, "../src/components/location/GuardianDestinationsPanel.tsx");
+  const responsiblePath = path.resolve(__dirname, "../src/components/parent/ResponsibleDashboard.tsx");
+  const studentCode = fs.readFileSync(studentPath, "utf8");
+  const assistedCode = fs.readFileSync(assistedPath, "utf8");
+  const destinationPanelCode = fs.readFileSync(destinationPanelPath, "utf8");
+  const responsibleCode = fs.readFileSync(responsiblePath, "utf8");
+  const infoBadgeCode = fs.readFileSync(path.resolve(__dirname, "../src/components/map/InfoBadge.tsx"), "utf8");
+  const statsGridCode = fs.readFileSync(path.resolve(__dirname, "../src/components/stats/StatsGrid.tsx"), "utf8");
+
+  assert.match(studentCode, /<GuardianDestinationsPanel dependentId=\{user\?\.id \?\? ""\}/);
+  assert.match(assistedCode, /<GuardianDestinationsPanel dependentId=\{user\.id\}/);
+  assert.match(destinationPanelCode, /\.eq\("dependent_id", dependentId\)/);
+  assert.match(destinationPanelCode, /Abrir indicaciones/);
+  assert.match(responsibleCode, /rpc\("revoke_location_share"/);
+  assert.match(responsibleCode, /Revocar permiso/);
+  assert.match(responsibleCode, /border-accent-red\/50 bg-white[^"]*text-accent-red/);
+  assert.match(infoBadgeCode, /text-xs text-gray-400/);
+  assert.match(statsGridCode, /text-\[11px\] text-gray-600/);
+  assert.doesNotMatch(infoBadgeCode, /#a0a4b0|#6b7280/);
 });
