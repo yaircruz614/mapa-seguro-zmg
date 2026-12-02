@@ -6,8 +6,8 @@ import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase/client";
 import LocationSharingPanel from "@/components/location/LocationSharingPanel";
+import { generateDependentLinkCodeAction } from "@/app/parent/actions";
 import {
-  generateDependentLinkCodeForSession,
   saveOwnDependentProfileForSession,
   type DependentLinkCodeData,
   type DependentSupabaseClient,
@@ -212,9 +212,7 @@ export default function AssistedProfileDashboard() {
     setError(null);
     setMessage(null);
     setCopiedCode(false);
-    const result = await generateDependentLinkCodeForSession(
-      createClient() as unknown as DependentSupabaseClient
-    );
+    const result = await generateDependentLinkCodeAction();
     setIsGeneratingCode(false);
     if (result.error || !result.data) {
       setError(result.error ?? "No se pudo generar el código de vinculación.");

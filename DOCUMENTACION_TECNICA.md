@@ -114,6 +114,7 @@ Migraciones incluidas en `supabase/migrations/`:
 10. `202611080004_harden_location_sharing.sql` — endurecimiento de operaciones de compartición.
 11. `202611260001_dependent_onboarding.sql` — alta y actualización atómica de perfiles dependientes (`STUDENT` y `ASSISTED`) para responsables (`PARENT` y `TUTOR`) y endurecimiento de políticas RLS asociadas.
 12. `202611300001_dependent_linking_confirmation.sql` — vinculación por código temporal de uso único para cuentas `STUDENT` y `ASSISTED`, marcado automático en `PENDING` ante autocaptura y confirmación/edición por el responsable (`PARENT` / `TUTOR`).
+13. `202612010001_fix_link_code_rpc_postgrest.sql` — firma nombrada `generate_dependent_link_code(p_ttl_minutes)` compatible con PostgREST JSON `POST`, permisos de ejecución autenticados y recarga explícita de caché (`NOTIFY pgrst, 'reload schema'`).
 
 Aplicarlas en un entorno Supabase de prueba siguiendo sus dependencias y comentarios SQL; en particular, la migración `202609210002a_add_admin_role.sql` debe preceder a `202609210002_admin_rbac.sql`. No ejecutar cambios de esquema directamente en producción sin revisar políticas, respaldos y compatibilidad.
 

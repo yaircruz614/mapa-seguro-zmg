@@ -254,6 +254,31 @@ export type Database = {
           status: string;
         };
       };
+      generate_dependent_link_code: {
+        Args: { p_ttl_minutes?: number };
+        Returns: { code: string; expires_at: string };
+      };
+      redeem_dependent_link_code: {
+        Args: { p_link_code: string; p_relationship: string };
+        Returns: {
+          dependent_id: string;
+          relationship_id: string;
+          role: string;
+          status: string;
+          profile_status: string;
+        };
+      };
+      confirm_dependent_profile: {
+        Args: { p_dependent_id: string };
+        Returns: {
+          dependent_id: string;
+          relationship_id: string;
+          role: string;
+          status: string;
+          profile_status: string;
+          confirmed_at: string;
+        };
+      };
     };
     Enums: { user_role: UserRole };
     CompositeTypes: Record<string, never>;

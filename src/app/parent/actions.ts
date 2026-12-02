@@ -4,10 +4,12 @@ import { revalidatePath } from "next/cache";
 import { createServerSupabase } from "@/lib/supabase/server";
 import {
   confirmDependentForSession,
+  generateDependentLinkCodeForSession,
   redeemDependentLinkCodeForSession,
   registerDependentForSession,
   updateDependentForSession,
   type DependentFormValues,
+  type DependentLinkCodeData,
   type DependentMutationData,
   type DependentOperationResult,
   type DependentSupabaseClient,
@@ -55,6 +57,20 @@ export async function updateDependentAction(
     revalidatePath("/parent/manage");
   }
   return result;
+}
+
+export async function generateDependentLinkCodeAction(): Promise<
+  DependentOperationResult<DependentLinkCodeData>
+> {
+  if (!isServerSupabaseConfigured()) {
+    return {
+      data: null,
+      error: "La conexión con Supabase no está configurada en este entorno.",
+    };
+  }
+
+  const supabase = createServerSupabase() as unknown as DependentSupabaseClient;
+  return generateDependentLinkCodeForSession(supabase, 20);
 }
 
 export async function redeemDependentLinkCodeAction(

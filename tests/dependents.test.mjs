@@ -284,7 +284,7 @@ function createMockSupabaseEnvironment() {
           return runUpdateDependentRpc(sessionUserId, args);
         }
         if (fn === "generate_dependent_link_code") {
-          return runGenerateLinkCodeRpc(sessionUserId);
+          return runGenerateLinkCodeRpc(sessionUserId, args);
         }
         if (fn === "redeem_dependent_link_code") {
           return runRedeemLinkCodeRpc(sessionUserId, args);
@@ -315,7 +315,17 @@ function createMockSupabaseEnvironment() {
     db.locationShares = snap.locationShares;
   }
 
-  function runGenerateLinkCodeRpc(sessionUserId) {
+  function runGenerateLinkCodeRpc(sessionUserId, args = {}) {
+    if (typeof args.p_ttl_minutes !== "number") {
+      return {
+        data: null,
+        error: {
+          code: "PGRST202",
+          details: "Expected named parameter p_ttl_minutes",
+          message: "Could not find the function public.generate_dependent_link_code without parameters in the schema cache",
+        },
+      };
+    }
     if (!sessionUserId || !db.authUsers.has(sessionUserId)) {
       return { data: null, error: { code: "42501", message: "Debes iniciar sesión para generar un código de vinculación." } };
     }
@@ -1404,4 +1414,52 @@ test("14. Aislamiento entre cuentas al confirmar/leer/editar y verificación de 
   assert.match(linkingSql, /generate_dependent_link_code/i);
   assert.match(linkingSql, /redeem_dependent_link_code/i);
   assert.match(linkingSql, /confirm_dependent_profile/i);
+});
+
+test("15. Compatibilidad PostgREST (PGRST202): usa parámetro nombrado p_ttl_minutes, expone details/hint y valida migración 202612010001", async () => {
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://yqlxalhtqwtwvtqehekg.supabase.co";
+
+  let receivedRpcArgs = null;
+  const mockMissingRpcClient = {
+    auth: {
+      async getUser() {
+        return { data: { user: { id: "student-rpc" } }, error: null };
+      },
+    },
+    from() {
+      throw new Error("Should not query tables directly");
+    },
+    async rpc(fn, args) {
+      receivedRpcArgs = { fn, args };
+      return {
+        data: null,
+        error: {
+          code: "PGRST202",
+          message: "Could not find the function public.generate_dependent_link_code(p_ttl_minutes) in the schema cache",
+          details: "Searched for the function public.generate_dependent_link_code with parameter p_ttl_minutes",
+          hint: "Perhaps you meant to call another function",
+        },
+      };
+    },
+  };
+
+  const res = await generateDependentLinkCodeForSession(mockMissingRpcClient, 20);
+  assert.deepEqual(receivedRpcArgs, {
+    fn: "generate_dependent_link_code",
+    args: { p_ttl_minutes: 20 },
+  });
+  assert.equal(res.data, null);
+  assert.match(res.error ?? "", /yqlxalhtqwtwvtqehekg\.supabase\.co/);
+  assert.match(res.error ?? "", /PGRST202/);
+  assert.match(res.error ?? "", /Searched for the function/);
+
+  const fixMigrationPath = path.resolve(
+    __dirname,
+    "../supabase/migrations/202612010001_fix_link_code_rpc_postgrest.sql"
+  );
+  const fixSql = fs.readFileSync(fixMigrationPath, "utf8");
+  assert.match(fixSql, /drop function if exists public\.generate_dependent_link_code\(\)/i);
+  assert.match(fixSql, /create or replace function public\.generate_dependent_link_code\(\s*p_ttl_minutes integer default 20\s*\)/i);
+  assert.match(fixSql, /grant execute on function public\.generate_dependent_link_code\(integer\) to authenticated, service_role/i);
+  assert.match(fixSql, /notify pgrst,\s*'reload schema'/i);
 });

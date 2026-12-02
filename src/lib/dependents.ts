@@ -151,6 +151,8 @@ export interface DependentOperationResult<T> {
 export interface QueryErrorLike {
   message?: string;
   code?: string;
+  details?: string | null;
+  hint?: string | null;
 }
 
 export interface FilterBuilderLike<TRow = Record<string, unknown>>
@@ -483,7 +485,8 @@ export async function saveOwnDependentProfileForSession(
 }
 
 export async function generateDependentLinkCodeForSession(
-  client: DependentSupabaseClient
+  client: DependentSupabaseClient,
+  ttlMinutes = 20
 ): Promise<DependentOperationResult<DependentLinkCodeData>> {
   const { data: authData, error: authError } = await client.auth.getUser();
   const userId = authData?.user?.id;
@@ -491,7 +494,10 @@ export async function generateDependentLinkCodeForSession(
     return { data: null, error: "Debes iniciar sesión para generar un código de vinculación." };
   }
 
-  const { data, error } = await client.rpc("generate_dependent_link_code", {});
+  const safeTtl = Math.max(5, Math.min(30, Math.trunc(ttlMinutes || 20)));
+  const { data, error } = await client.rpc("generate_dependent_link_code", {
+    p_ttl_minutes: safeTtl,
+  });
   if (error) {
     return { data: null, error: formatDependentRpcError(error, "link") };
   }
@@ -985,16 +991,22 @@ function formatDependentRpcError(
   mode: "create" | "update" | "link" | "confirm"
 ): string {
   const message = (error.message ?? "").trim();
+  const details = (error.details ?? "").trim();
+  const hint = (error.hint ?? "").trim();
+  const code = (error.code ?? "").trim();
   const normalized = message.toLowerCase();
 
   if (
     normalized.includes("could not find the function") ||
     normalized.includes("in the schema cache") ||
-    error.code === "PGRST202"
+    code === "PGRST202"
   ) {
     const host = getConfiguredSupabaseHost();
     const projectHint = host ? ` en el proyecto conectado (${host})` : "";
-    return `Supabase no encontró la función RPC en su caché de API${projectHint}. Ejecuta "NOTIFY pgrst, 'reload schema';" en el SQL Editor de ese proyecto (y si cambiaste .env.local, reinicia "npm run dev").`;
+    const extraDiag = [code ? `código ${code}` : "", details, hint]
+      .filter(Boolean)
+      .join(" · ");
+    return `Supabase no encontró la función RPC${projectHint}${extraDiag ? ` [${extraDiag}]` : ""}. Ejecuta la migración 202612010001_fix_link_code_rpc_postgrest.sql en el SQL Editor de ese mismo proyecto.`;
   }
 
   if (error.code === "42501" || normalized.includes("permisos") || normalized.includes("autorización")) {
