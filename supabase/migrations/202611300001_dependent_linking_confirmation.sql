@@ -126,7 +126,7 @@ begin
   end loop;
 
   update public.users
-     set link_code_hash = encode(sha256(convert_to(v_clean_code, 'UTF8')), 'hex'),
+     set link_code_hash = pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(v_clean_code, 'UTF8')), 'hex'),
          link_code_expires_at = v_expires_at,
          updated_at = now()
    where id = v_user_id;
@@ -180,7 +180,7 @@ begin
       using errcode = '22023';
   end if;
 
-  v_code_hash := encode(sha256(convert_to(v_clean_code, 'UTF8')), 'hex');
+  v_code_hash := pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(v_clean_code, 'UTF8')), 'hex');
 
   select id, role, link_code_expires_at
     into v_dependent_id, v_dependent_role, v_expires_at
@@ -795,3 +795,6 @@ grant execute on function public.redeem_dependent_link_code(text, text) to authe
 
 revoke all on function public.confirm_dependent_profile(uuid) from public;
 grant execute on function public.confirm_dependent_profile(uuid) to authenticated;
+
+-- Forzar recarga inmediata de caché de esquema en PostgREST (evita error PGRST202).
+notify pgrst, 'reload schema';

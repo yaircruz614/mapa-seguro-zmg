@@ -14,13 +14,11 @@ import ZoneLayers from "./ZoneLayers";
 import POIMarkers from "./POIMarkers";
 import MapControls from "./MapControls";
 import MapInvalidator from "./MapInvalidator";
-import SearchBar from "./SearchBar";
 import InfoBadge from "./InfoBadge";
 import UserLocationMarker from "./UserLocationMarker";
 import RouteLayer from "./RouteLayer";
 import UNEMarkers from "./UNEMarkers";
 import ShareSafeLocationButton from "./ShareSafeLocationButton";
-import JudgesKPIBar from "@/components/stats/JudgesKPIBar";
 import GuardianLocationMarker from "./GuardianLocationMarker";
 import { useMapState } from "@/contexts/MapContext";
 import {
@@ -37,9 +35,6 @@ export default function MapRender() {
   const { isDarkTile } = useMapState();
   return (
     <div className="relative flex-1 h-full min-h-dvh min-h-screen">
-      <SearchBar />
-      <JudgesKPIBar />
-
       <MapContainer
         center={GDL_CENTER}
         zoom={DEFAULT_ZOOM}

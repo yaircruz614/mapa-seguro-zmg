@@ -491,7 +491,7 @@ export async function generateDependentLinkCodeForSession(
     return { data: null, error: "Debes iniciar sesión para generar un código de vinculación." };
   }
 
-  const { data, error } = await client.rpc("generate_dependent_link_code");
+  const { data, error } = await client.rpc("generate_dependent_link_code", {});
   if (error) {
     return { data: null, error: formatDependentRpcError(error, "link") };
   }
@@ -639,13 +639,13 @@ export async function loadResponsibleDependents(
     client
       .from("student_profiles")
       .select(
-        "user_id, full_name, preferred_name, birth_date, city, contact_phone, blood_type, allergies, medications, medical_conditions, support_needs, emergency_notes, education_level, profile_status, confirmed_at"
+        "user_id, full_name, preferred_name, birth_date, city, contact_phone, blood_type, allergies, medications, medical_conditions, support_needs, emergency_notes, education_level, profile_status"
       )
       .in("user_id", dependentIds),
     client
       .from("assisted_profiles")
       .select(
-        "user_id, full_name, preferred_name, birth_date, city, contact_phone, blood_type, allergies, medications, medical_conditions, support_needs, emergency_notes, communication_preferences, accessibility_needs, mobility_needs, orientation_notes, profile_status, confirmed_at"
+        "user_id, full_name, preferred_name, birth_date, city, contact_phone, blood_type, allergies, medications, medical_conditions, support_needs, emergency_notes, communication_preferences, accessibility_needs, mobility_needs, orientation_notes, profile_status"
       )
       .in("user_id", dependentIds),
   ]);
@@ -970,6 +970,16 @@ function parseMutationResponse(
   return { dependentId, relationshipId, role, status, profileStatus };
 }
 
+function getConfiguredSupabaseHost(): string | null {
+  try {
+    const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (!rawUrl) return null;
+    return new URL(rawUrl).host;
+  } catch {
+    return null;
+  }
+}
+
 function formatDependentRpcError(
   error: QueryErrorLike,
   mode: "create" | "update" | "link" | "confirm"
@@ -979,14 +989,12 @@ function formatDependentRpcError(
 
   if (
     normalized.includes("could not find the function") ||
-    normalized.includes("function public.create_dependent_profile") ||
-    normalized.includes("function public.update_dependent_profile") ||
-    normalized.includes("function public.generate_dependent_link_code") ||
-    normalized.includes("function public.redeem_dependent_link_code") ||
-    normalized.includes("function public.confirm_dependent_profile") ||
+    normalized.includes("in the schema cache") ||
     error.code === "PGRST202"
   ) {
-    return "Falta aplicar la migración de vinculación y confirmación en Supabase (202611300001_dependent_linking_confirmation.sql).";
+    const host = getConfiguredSupabaseHost();
+    const projectHint = host ? ` en el proyecto conectado (${host})` : "";
+    return `Supabase no encontró la función RPC en su caché de API${projectHint}. Ejecuta "NOTIFY pgrst, 'reload schema';" en el SQL Editor de ese proyecto (y si cambiaste .env.local, reinicia "npm run dev").`;
   }
 
   if (error.code === "42501" || normalized.includes("permisos") || normalized.includes("autorización")) {
@@ -997,8 +1005,12 @@ function formatDependentRpcError(
     return message;
   }
 
+  if (message) {
+    return message;
+  }
+
   if (mode === "link") {
-    return "No se pudo completar la vinculación con el código ingresado. Verifica que esté vigente e inténtalo nuevamente.";
+    return "No se pudo completar la operación de vinculación. Verifica tu sesión e inténtalo nuevamente.";
   }
   if (mode === "confirm") {
     return "No se pudo confirmar la información del perfil dependiente. Inténtalo nuevamente.";
