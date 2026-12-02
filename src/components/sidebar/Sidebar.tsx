@@ -106,6 +106,32 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         </div>
       )}
 
+      {role === UserRole.STUDENT && (
+        <div className="px-5 pb-5 pt-2">
+          <Link
+            href="/student/explore"
+            onClick={onClose}
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-accent-green/40 bg-accent-green/10 px-3 py-2 text-sm font-semibold text-accent-green transition hover:bg-accent-green/20"
+          >
+            <LayoutDashboard size={16} />
+            Regresar a mi perfil
+          </Link>
+        </div>
+      )}
+
+      {role === UserRole.ASSISTED && (
+        <div className="px-5 pb-5 pt-2">
+          <Link
+            href="/assisted/profile"
+            onClick={onClose}
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-accent-green/40 bg-accent-green/10 px-3 py-2 text-sm font-semibold text-accent-green transition hover:bg-accent-green/20"
+          >
+            <LayoutDashboard size={16} />
+            Regresar a mi perfil
+          </Link>
+        </div>
+      )}
+
       {/* Safe area bottom spacer en móvil */}
       <div className="md:hidden safe-bottom" />
     </aside>

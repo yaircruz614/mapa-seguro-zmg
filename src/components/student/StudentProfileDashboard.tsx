@@ -1,11 +1,12 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Check, Copy, HeartPulse, KeyRound, LockKeyhole, LogOut, MapPin, ShieldCheck, UserRound, Users } from "lucide-react";
+import { AlertTriangle, Copy, HeartPulse, KeyRound, LockKeyhole, LogOut, MapPin, ShieldCheck, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase/client";
 import LocationSharingPanel from "@/components/location/LocationSharingPanel";
+import ProfileEditControls from "@/components/profile/ProfileEditControls";
 import { generateDependentLinkCodeAction } from "@/app/parent/actions";
 import {
   saveOwnDependentProfileForSession,
@@ -13,6 +14,7 @@ import {
   type DependentSupabaseClient,
   type ProfileConfirmationStatus,
 } from "@/lib/dependents";
+import { getProfileSaveConfirmationError, isProfileSaveConfirmed } from "@/lib/profile-edit";
 
 type StudentForm = {
   fullName: string;
@@ -50,6 +52,9 @@ const emptyForm: StudentForm = {
 export default function StudentProfileDashboard() {
   const { user, signOut } = useAuth();
   const [form, setForm] = useState<StudentForm>(emptyForm);
+  const [savedForm, setSavedForm] = useState<StudentForm>(emptyForm);
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [confirmSaveWord, setConfirmSaveWord] = useState("");
   const [profileStatus, setProfileStatus] = useState<ProfileConfirmationStatus>("INCOMPLETE");
   const [relationship, setRelationship] = useState<Relationship | null>(null);
   const [linkCodeData, setLinkCodeData] = useState<DependentLinkCodeData | null>(null);
@@ -90,7 +95,7 @@ export default function StudentProfileDashboard() {
       if (profileError) setError("No se pudo cargar tu perfil. Intenta nuevamente.");
       if (relationshipError) setError("No se pudo consultar el estado de tu responsable.");
       if (profile) {
-        setForm({
+        const loadedForm: StudentForm = {
           fullName: profile.full_name ?? userName,
           preferredName: profile.preferred_name ?? "",
           birthDate: profile.birth_date ?? "",
@@ -102,7 +107,9 @@ export default function StudentProfileDashboard() {
           medicalConditions: profile.medical_conditions ?? "",
           supportNeeds: profile.support_needs ?? "",
           emergencyNotes: profile.emergency_notes ?? "",
-        });
+        };
+        setForm(loadedForm);
+        setSavedForm(loadedForm);
         if (profile.profile_status === "ACTIVE" || profile.profile_status === "PENDING" || profile.profile_status === "INCOMPLETE") {
           setProfileStatus(profile.profile_status);
         }
@@ -119,9 +126,27 @@ export default function StudentProfileDashboard() {
     setForm((current) => ({ ...current, [field]: value }));
   }
 
+  function startEditingProfile() {
+    setError(null);
+    setMessage(null);
+    setConfirmSaveWord("");
+    setIsEditingProfile(true);
+  }
+
+  function cancelEditingProfile() {
+    setForm(savedForm);
+    setConfirmSaveWord("");
+    setError(null);
+    setIsEditingProfile(false);
+  }
+
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!user?.id) return;
+    if (!user?.id || !isEditingProfile) return;
+    if (!isProfileSaveConfirmed(confirmSaveWord)) {
+      setError(getProfileSaveConfirmationError());
+      return;
+    }
     if (age === null && form.birthDate) {
       setError("La fecha de nacimiento debe corresponder a una persona menor de 18 años.");
       return;
@@ -151,6 +176,9 @@ export default function StudentProfileDashboard() {
       setError(result.error);
       return;
     }
+    setSavedForm(form);
+    setConfirmSaveWord("");
+    setIsEditingProfile(false);
     setProfileStatus("PENDING");
     setMessage("Tus datos se guardaron y quedaron pendientes de revisión y confirmación por tu padre, madre o tutor responsable.");
   }
@@ -239,29 +267,55 @@ export default function StudentProfileDashboard() {
         )}
 
         <form onSubmit={saveProfile} className="mt-6 space-y-5">
-          <section className="rounded-2xl border border-brand-border bg-brand-panel p-5 sm:p-8">
-            <SectionHeading icon={<UserRound size={20} />} title="Mi información" detail="Estos datos ayudan a identificarte y son administrados con privacidad." />
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <Field label="Nombre completo" value={form.fullName} onChange={(value) => updateField("fullName", value)} required />
-              <Field label="Nombre preferido" value={form.preferredName} onChange={(value) => updateField("preferredName", value)} />
-              <Field label="Fecha de nacimiento" value={form.birthDate} onChange={(value) => updateField("birthDate", value)} type="date" required />
-              <div className="rounded-lg border border-brand-border bg-brand-dark/40 px-3 py-3 text-sm"><span className="block text-xs text-gray-500">Edad calculada</span><span className="mt-1 block text-white">{age === null ? "Se calculará con tu fecha" : `${age} años`}</span></div>
-              <Field label="Ciudad o zona" value={form.city} onChange={(value) => updateField("city", value)} />
-              <Field label="Teléfono permitido (opcional)" value={form.contactPhone} onChange={(value) => updateField("contactPhone", value)} type="tel" />
-            </div>
-          </section>
+          {!isEditingProfile && (
+            <ProfileEditControls
+              isEditing={false}
+              isSaving={isSaving}
+              confirmWord={confirmSaveWord}
+              onConfirmWordChange={setConfirmSaveWord}
+              onStartEdit={startEditingProfile}
+              onCancelEdit={cancelEditingProfile}
+            />
+          )}
 
-          <section className="rounded-2xl border border-brand-border bg-brand-panel p-5 sm:p-8">
-            <SectionHeading icon={<HeartPulse size={20} />} title="Salud y necesidades" detail="Esta información es opcional y solo debe completarse si puede ayudar durante una emergencia." />
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <label className="block text-sm text-gray-300"><span className="mb-2 block">Tipo de sangre</span><select value={form.bloodType} onChange={(event) => updateField("bloodType", event.target.value)} className="w-full rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-white outline-none focus:border-accent-green"><option value="">No especificado</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></label>
-              <TextArea label="Alergias" value={form.allergies} onChange={(value) => updateField("allergies", value)} placeholder="Indica alergias importantes o escribe “Ninguna conocida”" />
-              <TextArea label="Medicamentos importantes" value={form.medications} onChange={(value) => updateField("medications", value)} />
-              <TextArea label="Condiciones médicas relevantes" value={form.medicalConditions} onChange={(value) => updateField("medicalConditions", value)} />
-              <TextArea label="Necesidades de apoyo" value={form.supportNeeds} onChange={(value) => updateField("supportNeeds", value)} />
-              <TextArea label="Indicaciones para una emergencia" value={form.emergencyNotes} onChange={(value) => updateField("emergencyNotes", value)} />
-            </div>
-          </section>
+          <fieldset disabled={!isEditingProfile || isSaving} className="space-y-5 disabled:opacity-80">
+            <section className="rounded-2xl border border-brand-border bg-brand-panel p-5 sm:p-8">
+              <SectionHeading icon={<UserRound size={20} />} title="Mi información" detail="Estos datos ayudan a identificarte y son administrados con privacidad." />
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <Field label="Nombre completo" value={form.fullName} onChange={(value) => updateField("fullName", value)} required />
+                <Field label="Nombre preferido" value={form.preferredName} onChange={(value) => updateField("preferredName", value)} />
+                <Field label="Fecha de nacimiento" value={form.birthDate} onChange={(value) => updateField("birthDate", value)} type="date" required />
+                <div className="rounded-lg border border-brand-border bg-brand-dark/40 px-3 py-3 text-sm"><span className="block text-xs text-gray-500">Edad calculada</span><span className="mt-1 block text-white">{age === null ? "Se calculará con tu fecha" : `${age} años`}</span></div>
+                <Field label="Ciudad o zona" value={form.city} onChange={(value) => updateField("city", value)} />
+                <Field label="Teléfono permitido (opcional)" value={form.contactPhone} onChange={(value) => updateField("contactPhone", value)} type="tel" />
+              </div>
+            </section>
+
+            <section className="rounded-2xl border border-brand-border bg-brand-panel p-5 sm:p-8">
+              <SectionHeading icon={<HeartPulse size={20} />} title="Salud y necesidades" detail="Esta información es opcional y solo debe completarse si puede ayudar durante una emergencia." />
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <label className="block text-sm text-gray-300"><span className="mb-2 block">Tipo de sangre</span><select value={form.bloodType} onChange={(event) => updateField("bloodType", event.target.value)} className="w-full rounded-lg border border-brand-border bg-brand-dark px-3 py-3 text-white outline-none focus:border-accent-green disabled:cursor-not-allowed"><option value="">No especificado</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></label>
+                <TextArea label="Alergias" value={form.allergies} onChange={(value) => updateField("allergies", value)} placeholder="Indica alergias importantes o escribe “Ninguna conocida”" />
+                <TextArea label="Medicamentos importantes" value={form.medications} onChange={(value) => updateField("medications", value)} />
+                <TextArea label="Condiciones médicas relevantes" value={form.medicalConditions} onChange={(value) => updateField("medicalConditions", value)} />
+                <TextArea label="Necesidades de apoyo" value={form.supportNeeds} onChange={(value) => updateField("supportNeeds", value)} />
+                <TextArea label="Indicaciones para una emergencia" value={form.emergencyNotes} onChange={(value) => updateField("emergencyNotes", value)} />
+              </div>
+            </section>
+          </fieldset>
+
+          {isEditingProfile && (
+            <ProfileEditControls
+              isEditing={true}
+              isSaving={isSaving}
+              confirmWord={confirmSaveWord}
+              onConfirmWordChange={setConfirmSaveWord}
+              onStartEdit={startEditingProfile}
+              onCancelEdit={cancelEditingProfile}
+              saveLabel="Guardar perfil"
+              helperText="Al guardar, tu responsable deberá confirmar la información actualizada."
+            />
+          )}
 
           <section className="rounded-2xl border border-brand-border bg-brand-panel p-5 sm:p-8">
             <SectionHeading icon={<Users size={20} />} title="Personas responsables" detail="Solo las personas autorizadas pueden consultar y confirmar información protegida." />
@@ -315,8 +369,6 @@ export default function StudentProfileDashboard() {
             <div className="mt-5 grid gap-3 sm:grid-cols-2"><InfoRow title="Ubicación" detail={relationship?.status === "ACTIVE" ? "Se mostrará solo con autorización explícita." : "Pendiente de vinculación."} /><InfoRow title="Alertas y ayuda" detail="Las instrucciones importantes aparecerán aquí cuando estén disponibles." /></div>
             <LocationSharingPanel userId={user?.id ?? ""} />
           </section>
-
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center"><button disabled={isSaving} className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent-green px-5 py-3 text-sm font-semibold text-brand-dark hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-green">{isSaving ? "Guardando..." : <><Check size={16} /> Guardar perfil</>}</button><p className="text-xs text-gray-500">Al guardar, tu responsable deberá confirmar la información actualizada.</p></div>
         </form>
       </div>
     </main>

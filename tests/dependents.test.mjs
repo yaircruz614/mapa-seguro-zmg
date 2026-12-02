@@ -18,6 +18,11 @@ import {
   updateDependentForSession,
   validateDependentInput,
 } from "../src/lib/dependents.ts";
+import {
+  getProfileSaveConfirmationError,
+  isProfileSaveConfirmed,
+  PROFILE_SAVE_CONFIRM_WORD,
+} from "../src/lib/profile-edit.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXED_TODAY = new Date(2026, 10, 26); // 2026-11-26
@@ -1462,4 +1467,21 @@ test("15. Compatibilidad PostgREST (PGRST202): usa parámetro nombrado p_ttl_min
   assert.match(fixSql, /create or replace function public\.generate_dependent_link_code\(\s*p_ttl_minutes integer default 20\s*\)/i);
   assert.match(fixSql, /grant execute on function public\.generate_dependent_link_code\(integer\) to authenticated, service_role/i);
   assert.match(fixSql, /notify pgrst,\s*'reload schema'/i);
+});
+
+test("16. Protección contra edición accidental (palabra GUARDAR) y retorno desde el mapa para STUDENT y ASSISTED", () => {
+  assert.equal(PROFILE_SAVE_CONFIRM_WORD, "GUARDAR");
+  assert.equal(isProfileSaveConfirmed("GUARDAR"), true);
+  assert.equal(isProfileSaveConfirmed("  guardar "), true);
+  assert.equal(isProfileSaveConfirmed(""), false);
+  assert.equal(isProfileSaveConfirmed("GUARDA"), false);
+  assert.equal(isProfileSaveConfirmed(null), false);
+  assert.match(getProfileSaveConfirmationError(), /GUARDAR/);
+
+  const sidebarSqlPath = path.resolve(__dirname, "../src/components/sidebar/Sidebar.tsx");
+  const sidebarCode = fs.readFileSync(sidebarSqlPath, "utf8");
+  assert.match(sidebarCode, /role === UserRole\.STUDENT/);
+  assert.match(sidebarCode, /href="\/student\/explore"/);
+  assert.match(sidebarCode, /role === UserRole\.ASSISTED/);
+  assert.match(sidebarCode, /href="\/assisted\/profile"/);
 });

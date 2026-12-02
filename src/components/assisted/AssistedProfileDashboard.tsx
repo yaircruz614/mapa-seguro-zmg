@@ -1,11 +1,12 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Copy, HeartHandshake, KeyRound, LogOut, MapPin, Save, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Copy, HeartHandshake, KeyRound, LogOut, MapPin, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase/client";
 import LocationSharingPanel from "@/components/location/LocationSharingPanel";
+import ProfileEditControls from "@/components/profile/ProfileEditControls";
 import { generateDependentLinkCodeAction } from "@/app/parent/actions";
 import {
   saveOwnDependentProfileForSession,
@@ -13,6 +14,7 @@ import {
   type DependentSupabaseClient,
   type ProfileConfirmationStatus,
 } from "@/lib/dependents";
+import { getProfileSaveConfirmationError, isProfileSaveConfirmed } from "@/lib/profile-edit";
 
 type AssistedForm = {
   fullName: string;
@@ -82,6 +84,9 @@ const mobilityOptions = [
 export default function AssistedProfileDashboard() {
   const { user, signOut } = useAuth();
   const [form, setForm] = useState<AssistedForm>(emptyForm);
+  const [savedForm, setSavedForm] = useState<AssistedForm>(emptyForm);
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [confirmSaveWord, setConfirmSaveWord] = useState("");
   const [status, setStatus] = useState<ProfileConfirmationStatus>("INCOMPLETE");
   const [relationship, setRelationship] = useState<Relationship | null>(null);
   const [linkCodeData, setLinkCodeData] = useState<DependentLinkCodeData | null>(null);
@@ -119,7 +124,7 @@ export default function AssistedProfileDashboard() {
       if (loadError) {
         setError("No se pudo cargar tu información. Verifica que el perfil ASSISTED esté configurado en Supabase.");
       } else if (data) {
-        setForm({
+        const loadedForm: AssistedForm = {
           fullName: data.full_name ?? userName,
           preferredName: data.preferred_name ?? "",
           birthDate: data.birth_date ?? "",
@@ -135,10 +140,14 @@ export default function AssistedProfileDashboard() {
           accessibilityNeeds: getStringArray(data.accessibility_needs),
           mobilityNeeds: getStringArray(data.mobility_needs),
           orientationNotes: data.orientation_notes ?? "",
-        });
+        };
+        setForm(loadedForm);
+        setSavedForm(loadedForm);
         setStatus(data.profile_status ?? "INCOMPLETE");
       } else {
-        setForm((current) => ({ ...current, fullName: userName }));
+        const fallbackForm: AssistedForm = { ...emptyForm, fullName: userName };
+        setForm(fallbackForm);
+        setSavedForm(fallbackForm);
       }
       const currentRel = relationships?.[0];
       if (currentRel) setRelationship({ relationship: currentRel.relationship, status: currentRel.status });
@@ -162,9 +171,28 @@ export default function AssistedProfileDashboard() {
     }));
   }
 
+  function startEditingProfile() {
+    setError(null);
+    setMessage(null);
+    setConfirmSaveWord("");
+    setIsEditingProfile(true);
+  }
+
+  function cancelEditingProfile() {
+    setForm(savedForm);
+    setConfirmSaveWord("");
+    setError(null);
+    setIsEditingProfile(false);
+  }
+
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!user?.id || !form.fullName.trim()) {
+    if (!user?.id || !isEditingProfile) return;
+    if (!isProfileSaveConfirmed(confirmSaveWord)) {
+      setError(getProfileSaveConfirmationError());
+      return;
+    }
+    if (!form.fullName.trim()) {
       setError("Escribe tu nombre completo para guardar el perfil.");
       return;
     }
@@ -202,6 +230,9 @@ export default function AssistedProfileDashboard() {
       setError(result.error);
       return;
     }
+    setSavedForm(form);
+    setConfirmSaveWord("");
+    setIsEditingProfile(false);
     setStatus("PENDING");
     setMessage("Tu información se guardó y quedó pendiente de revisión y confirmación por tu persona responsable.");
   }
@@ -278,56 +309,77 @@ export default function AssistedProfileDashboard() {
         {(message || error) && <p role={error ? "alert" : "status"} className={`mt-4 rounded-lg border px-4 py-3 text-sm ${error ? "border-accent-red/30 bg-accent-red/10 text-accent-red" : "border-accent-green/30 bg-accent-green/10 text-accent-green"}`}>{error ?? message}</p>}
 
         <form onSubmit={(event) => void saveProfile(event)} className="mt-6 space-y-5">
-          <Section title="Mi información" description="Datos básicos para identificarte y contactarte.">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Nombre completo" value={form.fullName} onChange={(value) => updateField("fullName", value)} required />
-              <Field label="Nombre preferido" value={form.preferredName} onChange={(value) => updateField("preferredName", value)} />
-              <Field label="Fecha de nacimiento" type="date" value={form.birthDate} onChange={(value) => updateField("birthDate", value)} />
-              <Field label="Edad calculada" value={age === null ? "Se calculará al indicar la fecha" : `${age} años`} onChange={() => undefined} disabled />
-              <Field label="Ciudad o zona" value={form.city} onChange={(value) => updateField("city", value)} />
-              <Field label="Teléfono de contacto" type="tel" value={form.contactPhone} onChange={(value) => updateField("contactPhone", value)} />
-            </div>
-          </Section>
+          {!isEditingProfile && (
+            <ProfileEditControls
+              isEditing={false}
+              isSaving={isSaving}
+              confirmWord={confirmSaveWord}
+              onConfirmWordChange={setConfirmSaveWord}
+              onStartEdit={startEditingProfile}
+              onCancelEdit={cancelEditingProfile}
+            />
+          )}
 
-          <Section title="Salud y necesidades" description="Comparte solo lo necesario para recibir apoyo en una emergencia.">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block text-sm text-gray-300">
-                <span className="mb-1.5 block">Tipo de sangre</span>
-                <select value={form.bloodType} onChange={(event) => updateField("bloodType", event.target.value)} className="min-h-11 w-full rounded-lg border border-brand-border bg-brand-dark px-3 py-2 text-sm text-white outline-none focus:border-accent-green">
-                  <option value="">No especificado</option>
-                  <option value="A+">A+</option>
-                  <option value="A-">A-</option>
-                  <option value="B+">B+</option>
-                  <option value="B-">B-</option>
-                  <option value="AB+">AB+</option>
-                  <option value="AB-">AB-</option>
-                  <option value="O+">O+</option>
-                  <option value="O-">O-</option>
-                </select>
-              </label>
-              <TextArea label="Alergias" value={form.allergies} onChange={(value) => updateField("allergies", value)} />
-              <TextArea label="Medicamentos importantes" value={form.medications} onChange={(value) => updateField("medications", value)} />
-              <TextArea label="Condiciones relevantes" value={form.medicalConditions} onChange={(value) => updateField("medicalConditions", value)} />
-              <TextArea label="Necesidades de apoyo" value={form.supportNeeds} onChange={(value) => updateField("supportNeeds", value)} />
-              <TextArea label="Notas para una emergencia" value={form.emergencyNotes} onChange={(value) => updateField("emergencyNotes", value)} />
-            </div>
-            <p className="mt-3 text-xs leading-5 text-gray-500">Esta información es sensible y solo debe estar disponible para responsables autorizados mediante las políticas de seguridad.</p>
-          </Section>
+          <fieldset disabled={!isEditingProfile || isSaving} className="space-y-5 disabled:opacity-80">
+            <Section title="Mi información" description="Datos básicos para identificarte y contactarte.">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Nombre completo" value={form.fullName} onChange={(value) => updateField("fullName", value)} required />
+                <Field label="Nombre preferido" value={form.preferredName} onChange={(value) => updateField("preferredName", value)} />
+                <Field label="Fecha de nacimiento" type="date" value={form.birthDate} onChange={(value) => updateField("birthDate", value)} />
+                <Field label="Edad calculada" value={age === null ? "Se calculará al indicar la fecha" : `${age} años`} onChange={() => undefined} disabled />
+                <Field label="Ciudad o zona" value={form.city} onChange={(value) => updateField("city", value)} />
+                <Field label="Teléfono de contacto" type="tel" value={form.contactPhone} onChange={(value) => updateField("contactPhone", value)} />
+              </div>
+            </Section>
 
-          <Section title="Comunicación y accesibilidad" description="Elige las formas de apoyo que te resultan más cómodas.">
-            <OptionGroup title="Preferencias de comunicación" options={communicationOptions} selected={form.communicationPreferences} onToggle={(value) => toggleOption("communicationPreferences", value)} />
-            <OptionGroup title="Necesidades de accesibilidad" options={accessibilityOptions} selected={form.accessibilityNeeds} onToggle={(value) => toggleOption("accessibilityNeeds", value)} />
-          </Section>
+            <Section title="Salud y necesidades" description="Comparte solo lo necesario para recibir apoyo en una emergencia.">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block text-sm text-gray-300">
+                  <span className="mb-1.5 block">Tipo de sangre</span>
+                  <select value={form.bloodType} onChange={(event) => updateField("bloodType", event.target.value)} className="min-h-11 w-full rounded-lg border border-brand-border bg-brand-dark px-3 py-2 text-sm text-white outline-none focus:border-accent-green disabled:cursor-not-allowed">
+                    <option value="">No especificado</option>
+                    <option value="A+">A+</option>
+                    <option value="A-">A-</option>
+                    <option value="B+">B+</option>
+                    <option value="B-">B-</option>
+                    <option value="AB+">AB+</option>
+                    <option value="AB-">AB-</option>
+                    <option value="O+">O+</option>
+                    <option value="O-">O-</option>
+                  </select>
+                </label>
+                <TextArea label="Alergias" value={form.allergies} onChange={(value) => updateField("allergies", value)} />
+                <TextArea label="Medicamentos importantes" value={form.medications} onChange={(value) => updateField("medications", value)} />
+                <TextArea label="Condiciones relevantes" value={form.medicalConditions} onChange={(value) => updateField("medicalConditions", value)} />
+                <TextArea label="Necesidades de apoyo" value={form.supportNeeds} onChange={(value) => updateField("supportNeeds", value)} />
+                <TextArea label="Notas para una emergencia" value={form.emergencyNotes} onChange={(value) => updateField("emergencyNotes", value)} />
+              </div>
+              <p className="mt-3 text-xs leading-5 text-gray-500">Esta información es sensible y solo debe estar disponible para responsables autorizados mediante las políticas de seguridad.</p>
+            </Section>
 
-          <Section title="Movilidad y orientación" description="Estas opciones ayudan a tus responsables a apoyarte mejor.">
-            <OptionGroup title="Apoyos que pueden ser útiles" options={mobilityOptions} selected={form.mobilityNeeds} onToggle={(value) => toggleOption("mobilityNeeds", value)} />
-            <TextArea label="Indicaciones adicionales" value={form.orientationNotes} onChange={(value) => updateField("orientationNotes", value)} />
-          </Section>
+            <Section title="Comunicación y accesibilidad" description="Elige las formas de apoyo que te resultan más cómodas.">
+              <OptionGroup title="Preferencias de comunicación" options={communicationOptions} selected={form.communicationPreferences} onToggle={(value) => toggleOption("communicationPreferences", value)} />
+              <OptionGroup title="Necesidades de accesibilidad" options={accessibilityOptions} selected={form.accessibilityNeeds} onToggle={(value) => toggleOption("accessibilityNeeds", value)} />
+            </Section>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs leading-5 text-gray-500">Al guardar, tu persona responsable deberá confirmar los datos actualizados.</p>
-            <button type="submit" disabled={isSaving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent-green px-5 py-3 text-sm font-semibold text-brand-dark hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"><Save size={17} /> {isSaving ? "Guardando..." : "Guardar información"}</button>
-          </div>
+            <Section title="Movilidad y orientación" description="Estas opciones ayudan a tus responsables a apoyarte mejor.">
+              <OptionGroup title="Apoyos que pueden ser útiles" options={mobilityOptions} selected={form.mobilityNeeds} onToggle={(value) => toggleOption("mobilityNeeds", value)} />
+              <TextArea label="Indicaciones adicionales" value={form.orientationNotes} onChange={(value) => updateField("orientationNotes", value)} />
+            </Section>
+          </fieldset>
+
+          {isEditingProfile && (
+            <ProfileEditControls
+              isEditing={true}
+              isSaving={isSaving}
+              confirmWord={confirmSaveWord}
+              onConfirmWordChange={setConfirmSaveWord}
+              onStartEdit={startEditingProfile}
+              onCancelEdit={cancelEditingProfile}
+              saveLabel="Guardar información"
+              helperText="Al guardar, tu persona responsable deberá confirmar los datos actualizados."
+            />
+          )}
         </form>
 
         <section className="mt-8 rounded-2xl border border-brand-border bg-brand-panel p-5 sm:p-8">

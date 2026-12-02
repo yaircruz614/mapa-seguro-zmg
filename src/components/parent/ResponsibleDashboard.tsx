@@ -27,6 +27,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase/client";
 import { POI_DATA } from "@/data/poi";
 import { UserRole } from "@/types";
+import ProfileEditControls from "@/components/profile/ProfileEditControls";
+import { getProfileSaveConfirmationError, isProfileSaveConfirmed } from "@/lib/profile-edit";
 import {
   confirmDependentProfileAction,
   createDependentAction,
@@ -118,6 +120,9 @@ const relationshipStatusLabels: Record<RelationshipStatus, string> = {
 export default function ResponsibleDashboard() {
   const { user, role, isLoading: isAuthLoading, signOut } = useAuth();
   const [profile, setProfile] = useState<ProfileForm>(emptyProfile);
+  const [savedProfile, setSavedProfile] = useState<ProfileForm>(emptyProfile);
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [profileConfirmWord, setProfileConfirmWord] = useState("");
   const [contacts, setContacts] = useState<EmergencyContact[]>([]);
   const [dependents, setDependents] = useState<DependentRecord[]>([]);
   const [locations, setLocations] = useState<LocationShare[]>([]);
@@ -244,7 +249,7 @@ export default function ResponsibleDashboard() {
       if (parentProfile) {
         const notifications = parentProfile.notification_preferences as { enabled?: boolean } | null;
         const privacy = parentProfile.privacy_preferences as { locationSharing?: boolean } | null;
-        setProfile({
+        const loadedProfile: ProfileForm = {
           fullName: parentProfile.full_name ?? userName,
           preferredName: parentProfile.preferred_name ?? "",
           phone: parentProfile.phone ?? "",
@@ -255,14 +260,18 @@ export default function ResponsibleDashboard() {
           emergencyContactPhone: parentProfile.emergency_contact_phone ?? "",
           notificationsEnabled: notifications?.enabled ?? true,
           locationSharingEnabled: privacy?.locationSharing ?? false,
-        });
+        };
+        setProfile(loadedProfile);
+        setSavedProfile(loadedProfile);
       } else {
-        setProfile((current) => ({
-          ...current,
+        const fallbackProfile: ProfileForm = {
+          ...emptyProfile,
           fullName: userName,
           preferredName: userName,
-          relationship: current.relationship || (role === UserRole.TUTOR ? "Tutor legal" : ""),
-        }));
+          relationship: role === UserRole.TUTOR ? "Tutor legal" : "",
+        };
+        setProfile(fallbackProfile);
+        setSavedProfile(fallbackProfile);
       }
 
       const loadedDependents = dependentsResult.data ?? [];
@@ -545,9 +554,27 @@ export default function ResponsibleDashboard() {
     setMessage(`Los datos de ${dependent.displayName} quedaron confirmados.`);
   }
 
+  function startEditingResponsibleProfile() {
+    setError(null);
+    setMessage(null);
+    setProfileConfirmWord("");
+    setIsEditingProfile(true);
+  }
+
+  function cancelEditingResponsibleProfile() {
+    setProfile(savedProfile);
+    setProfileConfirmWord("");
+    setError(null);
+    setIsEditingProfile(false);
+  }
+
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!user?.id || !isAuthorizedRole) return;
+    if (!user?.id || !isAuthorizedRole || !isEditingProfile) return;
+    if (!isProfileSaveConfirmed(profileConfirmWord)) {
+      setError(getProfileSaveConfirmationError());
+      return;
+    }
     setIsSaving(true);
     setMessage(null);
     setError(null);
@@ -573,6 +600,9 @@ export default function ResponsibleDashboard() {
       setError("No se pudo guardar tu perfil. Verifica que la migración del responsable esté aplicada en Supabase.");
       return;
     }
+    setSavedProfile(profile);
+    setProfileConfirmWord("");
+    setIsEditingProfile(false);
     setMessage("Tu información se guardó correctamente.");
   }
 
@@ -1496,49 +1526,69 @@ export default function ResponsibleDashboard() {
         </section>
 
         <form id="profile" onSubmit={saveProfile} className="mt-5 scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-5 sm:p-8">
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-green/10 text-accent-green">
-              <ShieldCheck size={20} />
-            </span>
-            <div>
-              <h2 className="font-display text-2xl text-white">Mi perfil</h2>
-              <p className="mt-1 text-sm text-gray-400">Mantén actualizados tus datos personales y tus preferencias como persona responsable.</p>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-green/10 text-accent-green">
+                <ShieldCheck size={20} />
+              </span>
+              <div>
+                <h2 className="font-display text-2xl text-white">Mi perfil</h2>
+                <p className="mt-1 text-sm text-gray-400">Mantén actualizados tus datos personales y tus preferencias como persona responsable.</p>
+              </div>
             </div>
+            {!isEditingProfile && (
+              <button
+                type="button"
+                onClick={startEditingResponsibleProfile}
+                className="inline-flex w-fit shrink-0 items-center gap-2 rounded-lg bg-accent-green px-4 py-2.5 text-sm font-semibold text-brand-dark transition hover:bg-emerald-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-green"
+              >
+                <Pencil size={15} /> Editar datos
+              </button>
+            )}
           </div>
-          <div className="mt-7 grid gap-4 sm:grid-cols-2">
-            <Field label="Nombre completo" value={profile.fullName} onChange={(value) => setProfile({ ...profile, fullName: value })} required />
-            <Field label="Nombre preferido" value={profile.preferredName} onChange={(value) => setProfile({ ...profile, preferredName: value })} />
-            <Field label="Teléfono" value={profile.phone} onChange={(value) => setProfile({ ...profile, phone: value })} type="tel" />
-            <Field
-              label="Relación"
-              value={profile.relationship}
-              onChange={(value) => setProfile({ ...profile, relationship: value })}
-              placeholder="Ej. padre, madre o tutor legal"
-            />
-            <Field label="Ciudad o zona" value={profile.city} onChange={(value) => setProfile({ ...profile, city: value })} />
-            <Field label="Dirección (opcional)" value={profile.address} onChange={(value) => setProfile({ ...profile, address: value })} />
-          </div>
-          <div className="mt-7 border-t border-brand-border pt-6">
-            <h3 className="text-sm font-semibold text-white">Preferencias</h3>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <Toggle
-                label="Recibir alertas"
-                checked={profile.notificationsEnabled}
-                onChange={(checked) => setProfile({ ...profile, notificationsEnabled: checked })}
+          <fieldset disabled={!isEditingProfile || isSaving} className="disabled:opacity-80">
+            <div className="mt-7 grid gap-4 sm:grid-cols-2">
+              <Field label="Nombre completo" value={profile.fullName} onChange={(value) => setProfile({ ...profile, fullName: value })} required />
+              <Field label="Nombre preferido" value={profile.preferredName} onChange={(value) => setProfile({ ...profile, preferredName: value })} />
+              <Field label="Teléfono" value={profile.phone} onChange={(value) => setProfile({ ...profile, phone: value })} type="tel" />
+              <Field
+                label="Relación"
+                value={profile.relationship}
+                onChange={(value) => setProfile({ ...profile, relationship: value })}
+                placeholder="Ej. padre, madre o tutor legal"
               />
-              <Toggle
-                label="Compartir mi ubicación"
-                checked={profile.locationSharingEnabled}
-                onChange={(checked) => setProfile({ ...profile, locationSharingEnabled: checked })}
+              <Field label="Ciudad o zona" value={profile.city} onChange={(value) => setProfile({ ...profile, city: value })} />
+              <Field label="Dirección (opcional)" value={profile.address} onChange={(value) => setProfile({ ...profile, address: value })} />
+            </div>
+            <div className="mt-7 border-t border-brand-border pt-6">
+              <h3 className="text-sm font-semibold text-white">Preferencias</h3>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <Toggle
+                  label="Recibir alertas"
+                  checked={profile.notificationsEnabled}
+                  onChange={(checked) => setProfile({ ...profile, notificationsEnabled: checked })}
+                />
+                <Toggle
+                  label="Compartir mi ubicación"
+                  checked={profile.locationSharingEnabled}
+                  onChange={(checked) => setProfile({ ...profile, locationSharingEnabled: checked })}
+                />
+              </div>
+            </div>
+          </fieldset>
+          {isEditingProfile && (
+            <div className="mt-7">
+              <ProfileEditControls
+                isEditing={true}
+                isSaving={isSaving}
+                confirmWord={profileConfirmWord}
+                onConfirmWordChange={setProfileConfirmWord}
+                onStartEdit={startEditingResponsibleProfile}
+                onCancelEdit={cancelEditingResponsibleProfile}
+                saveLabel="Guardar cambios"
               />
             </div>
-          </div>
-          <button
-            disabled={isSaving}
-            className="mt-7 inline-flex items-center gap-2 rounded-lg bg-accent-green px-4 py-3 text-sm font-semibold text-brand-dark transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-green"
-          >
-            {isSaving ? "Guardando..." : <><Check size={16} /> Guardar cambios</>}
-          </button>
+          )}
         </form>
 
         <section id="contacts" className="mt-5 scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-5 sm:p-8">
