@@ -73,7 +73,6 @@ El panel administrativo valida permisos en servidor. Las Server Actions usan `re
 |---|---:|---|
 | POI en 11 categorías | 314 | `src/data/poi.ts` |
 | Zonas | 56 (14 `safe`, 34 `caution`, 8 `critical`) | `src/data/zones.geojson.ts` |
-| Planteles UNE | 12 | `src/data/une.ts` |
 | Puntuaciones `R` | Valores estáticos de prototipo | `src/data/zone-risk-scores.ts` |
 
 Los totales y limitaciones están ampliados en `DATASET_METADATA.md`. La lista de nueve fuentes referenciales vive en `src/data/security-sources.ts`; `SecurityDataStatus` la muestra con el aviso de datos provisionales. El estado `available` indica que existe una referencia catalogada, no que sus datos estén integrados.
@@ -123,7 +122,7 @@ Aplicarlas en un entorno Supabase de prueba siguiendo sus dependencias y comenta
 - `src/app/`: rutas App Router, acciones y layouts.
 - `src/components/`: UI por dominio (admin, auth, filtros, ubicación, mapa, responsable, estudiante y perfil asistido).
 - `src/contexts/`: estado global de autenticación y mapa.
-- `src/data/`: POI, zonas, UNE, fuentes y puntuaciones.
+- `src/data/`: POI, zonas, fuentes y puntuaciones.
 - `src/hooks/`: filtrado y métricas derivadas.
 - `src/lib/`: lógica de filtrado/rutas, autorización y clientes Supabase.
 - `src/types/`: tipos de dominio y base de datos.

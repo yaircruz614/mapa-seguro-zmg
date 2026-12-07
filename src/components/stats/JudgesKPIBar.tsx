@@ -1,9 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { ShieldCheck, School, MapPinned } from "lucide-react";
+import { ShieldCheck, MapPinned } from "lucide-react";
 import { useFilteredPOIs } from "@/hooks/useFilteredPOIs";
-import { UNE_PLANTELES } from "@/data/une";
 import { ZONES_GEOJSON } from "@/data/zones.geojson";
 
 interface KPIItemProps {
@@ -34,12 +33,6 @@ export default function JudgesKPIBar() {
   const kpis = useMemo(
     () => [
       {
-        label: "Planteles UNE",
-        value: UNE_PLANTELES.length,
-        icon: <School size={10} className="text-accent-purple" />,
-        hint: "Cobertura de planteles UNE integrados",
-      },
-      {
         label: "Puntos visibles",
         value: visiblePOIs.length,
         icon: <MapPinned size={10} className="text-accent-blue" />,
@@ -56,8 +49,8 @@ export default function JudgesKPIBar() {
   );
 
   return (
-    <div className="absolute top-[4.6rem] left-1/2 z-[998] w-[min(560px,calc(100%-2.25rem))] -translate-x-1/2 animate-in fade-in slide-in-from-top-2 duration-300 max-md:top-[4.2rem]">
-      <div className="grid grid-cols-3 gap-1.5 max-md:gap-1">
+    <div className="absolute top-[4.6rem] left-1/2 z-[998] w-[min(420px,calc(100%-2.25rem))] -translate-x-1/2 animate-in fade-in slide-in-from-top-2 duration-300 max-md:top-[4.2rem]">
+      <div className="grid grid-cols-2 gap-1.5 max-md:gap-1">
         {kpis.map((item) => (
           <KPIItem
             key={item.label}

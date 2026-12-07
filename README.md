@@ -60,7 +60,6 @@ El middleware valida sesión y permisos para rutas privadas. El destino predeter
 |---|---:|
 | Puntos de interés | 314 en 11 categorías |
 | Zonas | 56 (14 `safe`, 34 `caution`, 8 `critical`) |
-| Planteles UNE | 12 |
 
 Los datos están en `src/data/`. El catálogo de fuentes en `src/data/security-sources.ts` contiene referencias; no implementa descarga automática. Las manchas se generan desde las geometrías e índices estáticos del prototipo.
 

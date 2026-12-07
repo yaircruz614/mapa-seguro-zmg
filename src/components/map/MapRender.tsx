@@ -17,7 +17,6 @@ import MapInvalidator from "./MapInvalidator";
 import InfoBadge from "./InfoBadge";
 import UserLocationMarker from "./UserLocationMarker";
 import RouteLayer from "./RouteLayer";
-import UNEMarkers from "./UNEMarkers";
 import ShareSafeLocationButton from "./ShareSafeLocationButton";
 import GuardianLocationMarker from "./GuardianLocationMarker";
 import { useMapState } from "@/contexts/MapContext";
@@ -52,7 +51,6 @@ export default function MapRender() {
         <TileUpdater />
         <ZoneLayers />
         <POIMarkers />
-        <UNEMarkers />
         <UserLocationMarker />
         <RouteLayer />
         <GuardianLocationMarker />

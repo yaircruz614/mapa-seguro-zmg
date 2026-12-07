@@ -11,7 +11,6 @@ refugio.svg
 cajero_seguro.svg
 farmacia_24h.svg
 estacionamiento_vigilado.svg
-une_plantel.svg
 
 Ruta usada por la app:
 /icons/poi/{tipo}.svg

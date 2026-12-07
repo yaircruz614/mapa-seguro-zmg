@@ -13,7 +13,6 @@
 |-----------|----------|---------|
 | Puntos de Interés (POI) | **314** | `src/data/poi.ts` |
 | Zonas de Seguridad | **56** | `src/data/zones.geojson.ts` |
-| Planteles UNE | **12** | `src/data/une.ts` |
 | Tipos de POI | **11** | `src/types/index.ts` |
 | Municipios cubiertos | **9** | Toda la ZMG |
 
@@ -46,25 +45,6 @@
 | `cajero_seguro` | 🏧 | 18 | Cajeros ATM en plazas comerciales con CCTV y seguridad privada |
 | `farmacia_24h` | 💊 | 20 | Farmacias con servicio nocturno/24h (Guadalajara, Benavides, Del Ahorro) |
 | `estacionamiento_vigilado` | 🅿️ | 15 | Estacionamientos con CCTV, acceso controlado y seguridad privada |
-
----
-
-## 2.1 Dataset UNE (Planteles)
-
-| Campo | Tipo | Descripción |
-|------|------|-------------|
-| `id` | number | Identificador incremental del plantel |
-| `name` | string | Nombre del plantel UNE |
-| `address` | string | Dirección de referencia del plantel |
-| `lat` | number | Latitud WGS84 |
-| `lng` | number | Longitud WGS84 |
-| `phone` | string (opcional) | Teléfono de contacto |
-
-### Cobertura UNE actual
-
-- Total de planteles: **12**
-- Incluye: **UNE Zapopan Centro**
-- Fuente de datos: `src/data/une.ts`
 
 ---
 
