@@ -37,6 +37,7 @@ import {
   updateSafetyAlertStatusForSession,
   validateSafetyAlertInput,
 } from "../src/lib/safety-alerts.ts";
+import { POI_DATA } from "../src/data/poi.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXED_TODAY = new Date(2026, 10, 26); // 2026-11-26
@@ -1971,4 +1972,50 @@ test("20. Migración 202612070001 y suscripciones Supabase Realtime activas en p
   assert.match(responsibleCode, /table:\s*"guardian_destinations"/);
   assert.match(responsibleCode, /table:\s*"student_profiles"/);
   assert.match(responsibleCode, /table:\s*"assisted_profiles"/);
+});
+
+test("21. Dataset enriquecido de POIs (OpenStreetMap ZMG): 578 puntos válidos, IDs únicos, sin referencias UNE ni nombres genéricos vacíos", () => {
+  const validTypes = new Set([
+    "hospital",
+    "comisaria",
+    "justicia_mujer",
+    "punto_purpura",
+    "modulo_uni",
+    "totem_c5",
+    "sendero_seguro",
+    "refugio",
+    "cajero_seguro",
+    "farmacia_24h",
+    "estacionamiento_vigilado",
+  ]);
+  const validLevels = new Set(["safe", "caution", "critical"]);
+
+  assert.equal(POI_DATA.length, 578);
+  assert.ok(POI_DATA.length >= 550 && POI_DATA.length <= 700);
+
+  const ids = new Set();
+  const baseCount = POI_DATA.filter((p) => p.id < 2000).length;
+  const osmCount = POI_DATA.filter((p) => p.id >= 2001).length;
+  assert.equal(baseCount, 314);
+  assert.equal(osmCount, 264);
+
+  for (const poi of POI_DATA) {
+    assert.equal(ids.has(poi.id), false, `Duplicate POI id: ${poi.id}`);
+    ids.add(poi.id);
+
+    assert.equal(validTypes.has(poi.type), true, `Invalid POI type: ${poi.type}`);
+    assert.equal(validLevels.has(poi.level), true, `Invalid POI level: ${poi.level}`);
+    assert.ok(poi.name.trim().length >= 3, `Short POI name at id ${poi.id}`);
+    assert.doesNotMatch(poi.name, /^(hospital|parque|estacionamiento|farmacia)$/i);
+    assert.doesNotMatch(poi.name, /\bune\b|universidad de especialidades/i);
+    assert.doesNotMatch(poi.description, /\bune\b|universidad de especialidades/i);
+    assert.ok(
+      Number.isFinite(poi.lat) && poi.lat >= 20.3 && poi.lat <= 20.85,
+      `Latitude out of ZMG range at id ${poi.id}: ${poi.lat}`
+    );
+    assert.ok(
+      Number.isFinite(poi.lng) && poi.lng >= -103.6 && poi.lng <= -103.0,
+      `Longitude out of ZMG range at id ${poi.id}: ${poi.lng}`
+    );
+  }
 });

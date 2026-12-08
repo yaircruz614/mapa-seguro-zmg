@@ -2,10 +2,11 @@
 //  src/data/poi.ts — Puntos de Interés ZMG
 //
 //  Dataset ampliado para la Zona Metropolitana
-//  de Guadalajara. Fuentes: INEGI, OSM, sitios
-//  municipales, directorios IMSS/ISSSTE públicos.
-//  Fecha de referencia: marzo 2026.
-//  Clasificación: datos verificables + estimados
+//  de Guadalajara. Fuentes: INEGI, OpenStreetMap
+//  (Overpass API), sitios municipales y directorios
+//  IMSS/ISSSTE/SITEUR públicos.
+//  Última actualización OSM: diciembre 2026.
+//  Clasificación: datos base + puntos verificados OSM
 //  (ver DATASET_METADATA.md para detalle).
 // ══════════════════════════════════════════════
 
@@ -14,10 +15,9 @@ import type { PointOfInterest } from "@/types";
 export const POI_DATA: PointOfInterest[] = [
 
   // ════════════════════════════════════════════
-  //  HOSPITALES  (45 puntos)
+  //  HOSPITALES  (85 puntos)
   // ════════════════════════════════════════════
 
-  // — Guadalajara —
   { id: 1, name: "Hospital Civil Fray Antonio Alcalde", type: "hospital", icon: "🏥", lat: 20.6773, lng: -103.3470, level: "safe", description: "Hospital público de tercer nivel — urgencias 24h" },
   { id: 2, name: "Hospital Civil Nuevo Juan I. Menchaca", type: "hospital", icon: "🏥", lat: 20.6330, lng: -103.3760, level: "safe", description: "Hospital público de alta especialidad" },
   { id: 3, name: "Hospital Ángeles del Carmen", type: "hospital", icon: "🏥", lat: 20.6840, lng: -103.3721, level: "safe", description: "Hospital privado — urgencias 24h (Tarascos 3435, Col. Monraz)" },
@@ -33,8 +33,6 @@ export const POI_DATA: PointOfInterest[] = [
   { id: 13, name: "Clínica IMSS UMF No. 3", type: "hospital", icon: "🏥", lat: 20.6660, lng: -103.3440, level: "safe", description: "Unidad de Medicina Familiar — Centro GDL" },
   { id: 14, name: "Clínica IMSS UMF No. 34", type: "hospital", icon: "🏥", lat: 20.6480, lng: -103.3680, level: "safe", description: "UMF sur Guadalajara — consulta externa" },
   { id: 15, name: "Hospital Real San José", type: "hospital", icon: "🏥", lat: 20.7130, lng: -103.4170, level: "safe", description: "Hospital privado — Valle Real Zapopan" },
-
-  // — Zapopan —
   { id: 16, name: "Hospital General de Occidente (Zoquipan)", type: "hospital", icon: "🏥", lat: 20.6530, lng: -103.3960, level: "safe", description: "Hospital SSA — urgencias 24h" },
   { id: 17, name: "Hospital Puerta de Hierro", type: "hospital", icon: "🏥", lat: 20.7025, lng: -103.4205, level: "safe", description: "Hospital privado — alta especialidad" },
   { id: 18, name: "IMSS HGZ No. 110", type: "hospital", icon: "🏥", lat: 20.7200, lng: -103.3850, level: "safe", description: "Hospital General de Zona — Zapopan" },
@@ -43,33 +41,21 @@ export const POI_DATA: PointOfInterest[] = [
   { id: 21, name: "Hospital Bernardette", type: "hospital", icon: "🏥", lat: 20.6920, lng: -103.3920, level: "safe", description: "Hospital privado — Chapalita" },
   { id: 22, name: "Clínica IMSS UMF No. 52", type: "hospital", icon: "🏥", lat: 20.7100, lng: -103.3700, level: "safe", description: "UMF Zapopan centro — consulta" },
   { id: 23, name: "Hospital Terranova", type: "hospital", icon: "🏥", lat: 20.6760, lng: -103.4050, level: "safe", description: "Hospital privado — zona Minerva" },
-
-  // — Tlaquepaque —
   { id: 24, name: "Hospital General de Tlaquepaque", type: "hospital", icon: "🏥", lat: 20.6390, lng: -103.3130, level: "caution", description: "Hospital SSA — segundo nivel" },
   { id: 25, name: "IMSS HGZ No. 14 — Tlaquepaque", type: "hospital", icon: "🏥", lat: 20.6350, lng: -103.3200, level: "caution", description: "Hospital General de Zona IMSS" },
   { id: 26, name: "Cruz Roja Tlaquepaque", type: "hospital", icon: "🏥", lat: 20.6410, lng: -103.3100, level: "caution", description: "Urgencias y atención prehospitalaria" },
-
-  // — Tonalá —
   { id: 27, name: "Hospital General de Tonalá", type: "hospital", icon: "🏥", lat: 20.6250, lng: -103.2380, level: "caution", description: "Hospital SSA — urgencias" },
   { id: 28, name: "IMSS UMF No. 171 — Tonalá", type: "hospital", icon: "🏥", lat: 20.6200, lng: -103.2450, level: "caution", description: "Clínica familiar — oriente ZMG" },
   { id: 29, name: "Centro de Salud Tonalá Centro", type: "hospital", icon: "🏥", lat: 20.6270, lng: -103.2350, level: "caution", description: "Centro de atención primaria SSA" },
-
-  // — Tlajomulco —
   { id: 30, name: "Hospital Comunitario de Tlajomulco", type: "hospital", icon: "🏥", lat: 20.4750, lng: -103.4430, level: "caution", description: "Hospital municipal — urgencias básicas" },
   { id: 31, name: "IMSS UMF No. 57 — Tlajomulco", type: "hospital", icon: "🏥", lat: 20.4710, lng: -103.4380, level: "caution", description: "Clínica familiar IMSS" },
   { id: 32, name: "Centro de Salud Hacienda Santa Fe", type: "hospital", icon: "🏥", lat: 20.5260, lng: -103.4100, level: "caution", description: "Centro SSA — fraccionamientos sur" },
   { id: 33, name: "Hospital Santa Fe Tlajomulco", type: "hospital", icon: "🏥", lat: 20.5300, lng: -103.4050, level: "safe", description: "Hospital privado — zona Santa Fe" },
-
-  // — El Salto —
   { id: 34, name: "Hospital Comunitario El Salto", type: "hospital", icon: "🏥", lat: 20.5170, lng: -103.2750, level: "critical", description: "Hospital SSA — atención básica" },
   { id: 35, name: "Centro de Salud El Salto Centro", type: "hospital", icon: "🏥", lat: 20.5150, lng: -103.2780, level: "critical", description: "Consulta externa y urgencias menores" },
-
-  // — Juanacatlán / Ixtlahuacán / Zapotlanejo —
   { id: 36, name: "Centro de Salud Juanacatlán", type: "hospital", icon: "🏥", lat: 20.5050, lng: -103.1670, level: "caution", description: "Atención primaria SSA" },
   { id: 37, name: "Centro de Salud Ixtlahuacán de los Membrillos", type: "hospital", icon: "🏥", lat: 20.3550, lng: -103.2060, level: "caution", description: "Unidad médica SSA rural" },
   { id: 38, name: "Hospital Comunitario Zapotlanejo", type: "hospital", icon: "🏥", lat: 20.6230, lng: -103.0690, level: "caution", description: "Hospital SSA — servicios básicos" },
-
-  // — Hospitales adicionales periféricos —
   { id: 39, name: "Hospital Regional Psiquiátrico", type: "hospital", icon: "🏥", lat: 20.6470, lng: -103.3400, level: "safe", description: "Hospital especializado en salud mental" },
   { id: 40, name: "IMSS HGR No. 180 — Tlajomulco", type: "hospital", icon: "🏥", lat: 20.5200, lng: -103.4140, level: "safe", description: "Hospital regional IMSS sur ZMG" },
   { id: 41, name: "Hospital Voces — CMQ", type: "hospital", icon: "🏥", lat: 20.6800, lng: -103.3550, level: "safe", description: "Hospital privado — centro" },
@@ -77,12 +63,51 @@ export const POI_DATA: PointOfInterest[] = [
   { id: 43, name: "IMSS UMF No. 78 — Tesistán", type: "hospital", icon: "🏥", lat: 20.7500, lng: -103.4400, level: "caution", description: "Clínica familiar norte ZMG" },
   { id: 44, name: "Hospital Lomas de Providencia", type: "hospital", icon: "🏥", lat: 20.6950, lng: -103.3830, level: "safe", description: "Hospital privado — Providencia" },
   { id: 45, name: "Centro de Salud Toluquilla", type: "hospital", icon: "🏥", lat: 20.5800, lng: -103.2850, level: "caution", description: "Unidad SSA — zona rural oriente" },
+  { id: 2001, name: "Hospital del Sagrado Corazón", type: "hospital", icon: "🏥", lat: 20.6701, lng: -103.3390, level: "caution", description: "Hospital / unidad médica (Antonio Rosales) — OSM" },
+  { id: 2002, name: "Cruz Roja Toluquilla", type: "hospital", icon: "🏥", lat: 20.5772, lng: -103.3631, level: "caution", description: "Hospital / unidad médica (Tlaquepaque) — OSM" },
+  { id: 2003, name: "Clinica IMSS No. 3", type: "hospital", icon: "🏥", lat: 20.6850, lng: -103.3271, level: "critical", description: "Clínica / unidad de urgencias (Avenida Belisario Domínguez, Guadalajara) — OSM" },
+  { id: 2004, name: "Hospital Vallarta", type: "hospital", icon: "🏥", lat: 20.6758, lng: -103.3792, level: "safe", description: "Hospital / unidad médica (Avenida Morelos 2126) — OSM" },
+  { id: 2005, name: "Centro de Salud Rancho Nuevo", type: "hospital", icon: "🏥", lat: 20.7184, lng: -103.3265, level: "caution", description: "Clínica / unidad de urgencias (Calle Juan B. Berdeja, Guadalajara) — OSM" },
+  { id: 2006, name: "Cruz Verde Santa Lucía", type: "hospital", icon: "🏥", lat: 20.7990, lng: -103.4959, level: "caution", description: "Clínica / unidad de urgencias (Avenida de La Presa 795, Tesistán) — OSM" },
+  { id: 2007, name: "HOSPITAL CIVIL NUEVO Dr. Juan I. Menchaca", type: "hospital", icon: "🏥", lat: 20.6865, lng: -103.3337, level: "caution", description: "Hospital / unidad médica (Calle Salvador Quevedo y Zubieta) — OSM" },
+  { id: 2008, name: "Hospital Versalles", type: "hospital", icon: "🏥", lat: 20.7081, lng: -103.3464, level: "caution", description: "Hospital / unidad médica (Avenida Fray Antonio Alcalde 2170, Guadalajara) — OSM" },
+  { id: 2009, name: "Unidad Médica Familiar ISSSTE - Tuzanía", type: "hospital", icon: "🏥", lat: 20.7369, lng: -103.4043, level: "caution", description: "Hospital / unidad médica (Anillo Periférico Norte Manuel Gómez Morín 19) — OSM" },
+  { id: 2010, name: "Centro de Salud Zapopan Norte No 1", type: "hospital", icon: "🏥", lat: 20.7236, lng: -103.4002, level: "caution", description: "Hospital / unidad médica (Avenida Hidalgo) — OSM" },
+  { id: 2011, name: "Hospital San Juan Bautista", type: "hospital", icon: "🏥", lat: 20.6953, lng: -103.2843, level: "critical", description: "Hospital / unidad médica (Hacienda La Calera 3121) — OSM" },
+  { id: 2012, name: "UMF Dr. Juan Salazar Moncayo", type: "hospital", icon: "🏥", lat: 20.6667, lng: -103.2925, level: "critical", description: "Hospital / unidad médica (San Lorenzo 360, Guadalajara) — OSM" },
+  { id: 2013, name: "Centro de Salud \"La Esperanza y La Aurora\"", type: "hospital", icon: "🏥", lat: 20.7077, lng: -103.3071, level: "critical", description: "Clínica / unidad de urgencias (Calle San Ignacio 2712, Col. La Esperanza (La Federacha)) — OSM" },
+  { id: 2014, name: "Hospital Civil de Oriente", type: "hospital", icon: "🏥", lat: 20.5635, lng: -103.2249, level: "caution", description: "Hospital / unidad médica (Tonalá) — OSM" },
+  { id: 2015, name: "Cruz Verde Valentín Gómez Farías", type: "hospital", icon: "🏥", lat: 20.6615, lng: -103.2922, level: "critical", description: "Hospital / unidad médica (Guadalajara) — OSM" },
+  { id: 2016, name: "Hospital General de Zapopan (Civil) (Hospitalito)", type: "hospital", icon: "🏥", lat: 20.7245, lng: -103.3961, level: "caution", description: "Hospital / unidad médica (Calle Colón 289) — OSM" },
+  { id: 2017, name: "Centro de Salud Mascuala", type: "hospital", icon: "🏥", lat: 20.7708, lng: -103.2735, level: "caution", description: "Hospital / unidad médica (camino Real, Mascuala) — OSM" },
+  { id: 2018, name: "Hospital Santa Martha", type: "hospital", icon: "🏥", lat: 20.6798, lng: -103.3111, level: "critical", description: "Hospital / unidad médica (Calle Juan de Dios Robledo 678) — OSM" },
+  { id: 2019, name: "Hospital General Regional Clinica #46", type: "hospital", icon: "🏥", lat: 20.6474, lng: -103.3601, level: "caution", description: "Hospital / unidad médica (Lázaro Cárdenas 2063, Guadalajara) — OSM" },
+  { id: 2020, name: "Hospital Dr. Ángel Leaño", type: "hospital", icon: "🏥", lat: 20.7586, lng: -103.4131, level: "caution", description: "Hospital / unidad médica (Av. Dr Angel Leaño 500) — OSM" },
+  { id: 2021, name: "IMSS UMF No. 39 Alamo", type: "hospital", icon: "🏥", lat: 20.6264, lng: -103.3218, level: "caution", description: "Clínica / unidad de urgencias (Dr. Roberto Michel) — OSM" },
+  { id: 2022, name: "Unidad de Medicina Familiar No. 47 IMSS", type: "hospital", icon: "🏥", lat: 20.6219, lng: -103.0560, level: "caution", description: "Hospital / unidad médica (Zapotlanejo) — OSM" },
+  { id: 2023, name: "IMSS Unidad Medica Familiar 1", type: "hospital", icon: "🏥", lat: 20.6616, lng: -103.3506, level: "caution", description: "Hospital / unidad médica (Avenida 16 de Septiembre 868, Guadalajara) — OSM" },
+  { id: 2024, name: "Sanatorio San Nicolás de Bari", type: "hospital", icon: "🏥", lat: 20.7309, lng: -103.3504, level: "caution", description: "Hospital / unidad médica (Anillo Periférico Norte Manuel Gómez Morín 4067) — OSM" },
+  { id: 2025, name: "Centro de Salud de La Martinica", type: "hospital", icon: "🏥", lat: 20.7468, lng: -103.3672, level: "safe", description: "Hospital / unidad médica — Fuente: OpenStreetMap" },
+  { id: 2026, name: "Clinica 34 del IMSS", type: "hospital", icon: "🏥", lat: 20.6382, lng: -103.3763, level: "caution", description: "Hospital / unidad médica — Fuente: OpenStreetMap" },
+  { id: 2027, name: "Centro de Salud Santa Cecilia", type: "hospital", icon: "🏥", lat: 20.7043, lng: -103.2910, level: "critical", description: "Clínica / unidad de urgencias — Fuente: OpenStreetMap" },
+  { id: 2028, name: "IMSS Clinica 89", type: "hospital", icon: "🏥", lat: 20.6642, lng: -103.3677, level: "safe", description: "Hospital / unidad médica — Fuente: OpenStreetMap" },
+  { id: 2029, name: "IMSS", type: "hospital", icon: "🏥", lat: 20.4692, lng: -103.4436, level: "caution", description: "Hospital / unidad médica — Fuente: OpenStreetMap" },
+  { id: 2030, name: "IMSS Clínica Número 53", type: "hospital", icon: "🏥", lat: 20.7215, lng: -103.3880, level: "caution", description: "Clínica / unidad de urgencias — Fuente: OpenStreetMap" },
+  { id: 2031, name: "Unidad de Medicina Familiar 92 IMSS", type: "hospital", icon: "🏥", lat: 20.6145, lng: -103.3430, level: "caution", description: "Clínica / unidad de urgencias — Fuente: OpenStreetMap" },
+  { id: 2032, name: "Centro de Salud Santa Margarita", type: "hospital", icon: "🏥", lat: 20.7333, lng: -103.4227, level: "caution", description: "Clínica / unidad de urgencias — Fuente: OpenStreetMap" },
+  { id: 2033, name: "Centro de Salud Constitución", type: "hospital", icon: "🏥", lat: 20.7311, lng: -103.3608, level: "caution", description: "Hospital / unidad médica — Fuente: OpenStreetMap" },
+  { id: 2034, name: "México Americano", type: "hospital", icon: "🏥", lat: 20.6914, lng: -103.3701, level: "caution", description: "Hospital / unidad médica (Calle Colomos) — OSM" },
+  { id: 2035, name: "Hospital Siloé", type: "hospital", icon: "🏥", lat: 20.6753, lng: -103.2789, level: "critical", description: "Hospital / unidad médica — Fuente: OpenStreetMap" },
+  { id: 2036, name: "Centro de Salud Santa Rosalía", type: "hospital", icon: "🏥", lat: 20.6376, lng: -103.2896, level: "caution", description: "Clínica / unidad de urgencias — Fuente: OpenStreetMap" },
+  { id: 2037, name: "Hospital Militar", type: "hospital", icon: "🏥", lat: 20.6681, lng: -103.3330, level: "caution", description: "Hospital / unidad médica — Fuente: OpenStreetMap" },
+  { id: 2038, name: "Hospital Materno Infantil de San Martín de Las Flores", type: "hospital", icon: "🏥", lat: 20.5974, lng: -103.2774, level: "caution", description: "Hospital / unidad médica — Fuente: OpenStreetMap" },
+  { id: 2039, name: "U.M.F. 49 IMSS", type: "hospital", icon: "🏥", lat: 20.6640, lng: -103.3349, level: "critical", description: "Hospital / unidad médica — Fuente: OpenStreetMap" },
+  { id: 2040, name: "Centro de Salud Tesistán", type: "hospital", icon: "🏥", lat: 20.7990, lng: -103.4757, level: "caution", description: "Clínica / unidad de urgencias — Fuente: OpenStreetMap" },
 
   // ════════════════════════════════════════════
-  //  COMISARIAS  (50 puntos)
+  //  COMISARIAS  (64 puntos)
   // ════════════════════════════════════════════
 
-  // — Guadalajara —
   { id: 100, name: "Comisaría de Policía GDL Centro", type: "comisaria", icon: "🚔", lat: 20.6760, lng: -103.3475, level: "caution", description: "Policía Municipal de Guadalajara — sede central" },
   { id: 101, name: "Subcomisaría Zona Minerva", type: "comisaria", icon: "🚔", lat: 20.6745, lng: -103.3880, level: "safe", description: "Policía Municipal — sector Minerva" },
   { id: 102, name: "Subcomisaría Zona Oblatos", type: "comisaria", icon: "🚔", lat: 20.6900, lng: -103.3030, level: "critical", description: "Policía Municipal — sector oriente" },
@@ -93,8 +118,6 @@ export const POI_DATA: PointOfInterest[] = [
   { id: 107, name: "Subcomisaría Zona Olímpica", type: "comisaria", icon: "🚔", lat: 20.6430, lng: -103.3590, level: "caution", description: "Policía Municipal — zona sur" },
   { id: 108, name: "Base Policía Estatal — López Mateos", type: "comisaria", icon: "🚔", lat: 20.6680, lng: -103.3900, level: "safe", description: "Policía del Estado de Jalisco" },
   { id: 109, name: "Guardia Nacional — GDL Norte", type: "comisaria", icon: "🚔", lat: 20.7100, lng: -103.3550, level: "safe", description: "Instalación federal — seguridad" },
-
-  // — Zapopan —
   { id: 110, name: "Comisaría Zapopan Centro", type: "comisaria", icon: "🚔", lat: 20.7210, lng: -103.3920, level: "safe", description: "Policía Municipal de Zapopan" },
   { id: 111, name: "Subcomisaría Zapopan — Santa Margarita", type: "comisaria", icon: "🚔", lat: 20.7350, lng: -103.4100, level: "caution", description: "Policía Municipal sector norponiente" },
   { id: 112, name: "Subcomisaría Zapopan — Tabachines", type: "comisaria", icon: "🚔", lat: 20.7150, lng: -103.3550, level: "caution", description: "Policía Municipal sector centro-oriente" },
@@ -103,36 +126,24 @@ export const POI_DATA: PointOfInterest[] = [
   { id: 115, name: "Base Policía Estatal Zapopan", type: "comisaria", icon: "🚔", lat: 20.7050, lng: -103.4100, level: "safe", description: "Policía del Estado — Zapopan" },
   { id: 116, name: "Subcomisaría Zapopan — La Tuzanía", type: "comisaria", icon: "🚔", lat: 20.7250, lng: -103.4200, level: "caution", description: "Policía Municipal— La Tuzanía" },
   { id: 117, name: "Guardia Nacional — Zapopan", type: "comisaria", icon: "🚔", lat: 20.7300, lng: -103.3850, level: "safe", description: "Instalación de seguridad federal" },
-
-  // — Tlaquepaque —
   { id: 118, name: "Comisaría Tlaquepaque Centro", type: "comisaria", icon: "🚔", lat: 20.6405, lng: -103.3120, level: "caution", description: "Policía Municipal de Tlaquepaque" },
   { id: 119, name: "Subcomisaría Tlaquepaque — Las Juntas", type: "comisaria", icon: "🚔", lat: 20.6200, lng: -103.3350, level: "caution", description: "Policía Municipal — Las Juntas zona industrial" },
   { id: 120, name: "Subcomisaría Tlaquepaque — Santa Anita", type: "comisaria", icon: "🚔", lat: 20.6100, lng: -103.3050, level: "caution", description: "Policía Municipal — sur Tlaquepaque" },
   { id: 121, name: "Base Policía Estatal — Tlaquepaque", type: "comisaria", icon: "🚔", lat: 20.6350, lng: -103.3180, level: "caution", description: "Policía Estatal — operaciones Tlaquepaque" },
-
-  // — Tonalá —
   { id: 122, name: "Comisaría Tonalá Centro", type: "comisaria", icon: "🚔", lat: 20.6250, lng: -103.2350, level: "caution", description: "Policía Municipal de Tonalá" },
   { id: 123, name: "Subcomisaría Tonalá — Coyula", type: "comisaria", icon: "🚔", lat: 20.6100, lng: -103.2200, level: "critical", description: "Policía Municipal — zona sureste" },
   { id: 124, name: "Subcomisaría Tonalá — Loma Dorada", type: "comisaria", icon: "🚔", lat: 20.6350, lng: -103.2600, level: "caution", description: "Policía Municipal — zona norte" },
   { id: 125, name: "Módulo de Seguridad Tonalá — Zalatitán", type: "comisaria", icon: "🚔", lat: 20.6400, lng: -103.2450, level: "caution", description: "Módulo policial" },
-
-  // — Tlajomulco —
   { id: 126, name: "Comisaría Tlajomulco Cabecera", type: "comisaria", icon: "🚔", lat: 20.4740, lng: -103.4430, level: "caution", description: "Policía Municipal — sede central" },
   { id: 127, name: "Subcomisaría Tlajomulco — Santa Fe", type: "comisaria", icon: "🚔", lat: 20.5280, lng: -103.4100, level: "caution", description: "Policía Municipal — zona fraccionamientos" },
   { id: 128, name: "Subcomisaría Tlajomulco — San Agustín", type: "comisaria", icon: "🚔", lat: 20.5050, lng: -103.4300, level: "caution", description: "Policía Municipal — zona rural" },
   { id: 129, name: "Subcomisaría Tlajomulco — López Mateos Sur", type: "comisaria", icon: "🚔", lat: 20.5500, lng: -103.4000, level: "safe", description: "Policía Municipal — corredor López Mateos" },
   { id: 130, name: "Base Policía Estatal — Tlajomulco", type: "comisaria", icon: "🚔", lat: 20.4800, lng: -103.4350, level: "caution", description: "Policía Estatal Tlajomulco" },
-
-  // — El Salto —
   { id: 131, name: "Comisaría El Salto Centro", type: "comisaria", icon: "🚔", lat: 20.5170, lng: -103.2750, level: "critical", description: "Policía Municipal de El Salto" },
   { id: 132, name: "Subcomisaría El Salto — Las Pintas", type: "comisaria", icon: "🚔", lat: 20.5600, lng: -103.2900, level: "critical", description: "Policía Municipal — zona industrial" },
-
-  // — Municipios periféricos —
   { id: 133, name: "Comisaría Juanacatlán", type: "comisaria", icon: "🚔", lat: 20.5050, lng: -103.1670, level: "caution", description: "Policía Municipal de Juanacatlán" },
   { id: 134, name: "Comisaría Ixtlahuacán", type: "comisaria", icon: "🚔", lat: 20.3550, lng: -103.2060, level: "caution", description: "Policía Municipal de Ixtlahuacán de los Membrillos" },
   { id: 135, name: "Comisaría Zapotlanejo", type: "comisaria", icon: "🚔", lat: 20.6235, lng: -103.0690, level: "caution", description: "Policía Municipal de Zapotlanejo" },
-
-  // — Unidades federales distribuidas —
   { id: 136, name: "Guardia Nacional — Carretera a Chapala", type: "comisaria", icon: "🚔", lat: 20.5400, lng: -103.2600, level: "safe", description: "Punto de revisión federal" },
   { id: 137, name: "Guardia Nacional — Periférico Sur", type: "comisaria", icon: "🚔", lat: 20.5800, lng: -103.3600, level: "safe", description: "Base operativa periférico" },
   { id: 138, name: "Policía Vial Jalisco — GDL", type: "comisaria", icon: "🚔", lat: 20.6720, lng: -103.3680, level: "safe", description: "Policía Vial del Estado" },
@@ -147,9 +158,23 @@ export const POI_DATA: PointOfInterest[] = [
   { id: 147, name: "Módulo de Seguridad — Parque Morelos", type: "comisaria", icon: "🚔", lat: 20.6730, lng: -103.3350, level: "caution", description: "Módulo policial — zona centro GDL" },
   { id: 148, name: "Subcomisaría GDL — Colonias", type: "comisaria", icon: "🚔", lat: 20.6650, lng: -103.3700, level: "safe", description: "Policía Municipal — sector Americana" },
   { id: 149, name: "Subcomisaría GDL — Industrial", type: "comisaria", icon: "🚔", lat: 20.6500, lng: -103.3200, level: "caution", description: "Policía Municipal — zona industrial sur" },
+  { id: 2041, name: "Comisaría de la Policía Preventiva Municipal de Guadalajara", type: "comisaria", icon: "🚔", lat: 20.7045, lng: -103.2833, level: "critical", description: "Instalación policial / seguridad pública (Anillo Periférico Manuel Gómez Morín 329) — OSM" },
+  { id: 2042, name: "Modulo de Seguridad — Ladislao Ortega Ramos", type: "comisaria", icon: "🚔", lat: 20.6407, lng: -103.2529, level: "caution", description: "Instalación policial / seguridad pública (Ladislao Ortega Ramos 178) — OSM" },
+  { id: 2043, name: "Comisaría De La Policía Preventiva Municipal Tlaquepaque", type: "comisaria", icon: "🚔", lat: 20.6415, lng: -103.3004, level: "caution", description: "Instalación policial / seguridad pública (Calle Zalatitán 396, Tlaquepaque) — OSM" },
+  { id: 2044, name: "Comisaría de Seguridad Pública Tonalá", type: "comisaria", icon: "🚔", lat: 20.6288, lng: -103.2456, level: "caution", description: "Instalación policial / seguridad pública — Fuente: OpenStreetMap" },
+  { id: 2045, name: "Base de Policia — Tlaquepaque Centro / El Parián", type: "comisaria", icon: "🚔", lat: 20.6604, lng: -103.2901, level: "caution", description: "Instalación policial / seguridad pública — Fuente: OpenStreetMap" },
+  { id: 2046, name: "Centro Tutelar de Menores Infractores", type: "comisaria", icon: "🚔", lat: 20.6405, lng: -103.4422, level: "caution", description: "Instalación policial / seguridad pública — Fuente: OpenStreetMap" },
+  { id: 2047, name: "Secretaría de Seguridad", type: "comisaria", icon: "🚔", lat: 20.6711, lng: -103.3475, level: "caution", description: "Instalación policial / seguridad pública — Fuente: OpenStreetMap" },
+  { id: 2048, name: "Policía Rural Gobierno del Estado de Jalisco", type: "comisaria", icon: "🚔", lat: 20.6479, lng: -103.3065, level: "caution", description: "Instalación policial / seguridad pública — Fuente: OpenStreetMap" },
+  { id: 2049, name: "Dirección de Seguridad Pública Zapopan", type: "comisaria", icon: "🚔", lat: 20.6597, lng: -103.4471, level: "safe", description: "Instalación policial / seguridad pública — Fuente: OpenStreetMap" },
+  { id: 2050, name: "Policia Municipal — Santa Anita Tlaquepaque", type: "comisaria", icon: "🚔", lat: 20.6279, lng: -103.2870, level: "caution", description: "Instalación policial / seguridad pública — Fuente: OpenStreetMap" },
+  { id: 2051, name: "Fiscalía Estatal", type: "comisaria", icon: "🚔", lat: 20.6391, lng: -103.3619, level: "caution", description: "Instalación policial / seguridad pública — Fuente: OpenStreetMap" },
+  { id: 2052, name: "Modulo Policia Municipal de Tlaquepaque", type: "comisaria", icon: "🚔", lat: 20.6393, lng: -103.3030, level: "caution", description: "Instalación policial / seguridad pública — Fuente: OpenStreetMap" },
+  { id: 2053, name: "Base de Policia — Oblatos / Tetlán", type: "comisaria", icon: "🚔", lat: 20.6629, lng: -103.2972, level: "critical", description: "Instalación policial / seguridad pública — Fuente: OpenStreetMap" },
+  { id: 2054, name: "Módulo de seguridad pública — Valle de los Naranjos / Fraccionamientos Sur", type: "comisaria", icon: "🚔", lat: 20.4938, lng: -103.4068, level: "caution", description: "Instalación policial / seguridad pública — Fuente: OpenStreetMap" },
 
   // ════════════════════════════════════════════
-  //  CENTROS DE JUSTICIA PARA MUJERES  (16 puntos)
+  //  CENTROS DE JUSTICIA PARA MUJERES  (18 puntos)
   // ════════════════════════════════════════════
 
   { id: 200, name: "Centro de Justicia para Mujeres Jalisco", type: "justicia_mujer", icon: "⚖️", lat: 20.6898, lng: -103.3468, level: "safe", description: "Sede principal — asesoría legal y psicológica gratuita (Av. Alcalde 1351)" },
@@ -168,9 +193,11 @@ export const POI_DATA: PointOfInterest[] = [
   { id: 213, name: "Módulo de Atención a Mujeres — Ixtlahuacán", type: "justicia_mujer", icon: "⚖️", lat: 20.3545, lng: -103.2065, level: "caution", description: "Módulo municipal periférico" },
   { id: 214, name: "Fiscalía Especializada Violencia contra Mujeres", type: "justicia_mujer", icon: "⚖️", lat: 20.6730, lng: -103.3510, level: "safe", description: "Fiscalía del Estado — delitos de género" },
   { id: 215, name: "Módulo de Atención a Mujeres — Juanacatlán", type: "justicia_mujer", icon: "⚖️", lat: 20.5040, lng: -103.1680, level: "caution", description: "Módulo municipal — atención básica" },
+  { id: 2055, name: "Centro de Justicia para las Mujeres Sede Guadalajara", type: "justicia_mujer", icon: "⚖️", lat: 20.7018, lng: -103.3373, level: "caution", description: "Institución pública de atención y justicia — Fuente: OpenStreetMap" },
+  { id: 2056, name: "INMujeres", type: "justicia_mujer", icon: "⚖️", lat: 20.6993, lng: -103.3225, level: "caution", description: "Institución pública de atención y justicia — Fuente: OpenStreetMap" },
 
   // ════════════════════════════════════════════
-  //  PUNTOS PURPURA  (32 puntos)
+  //  PUNTOS PURPURA  (72 puntos)
   // ════════════════════════════════════════════
 
   { id: 300, name: "Punto Púrpura — Est. Periférico Sur (L1)", type: "punto_purpura", icon: "🟣", lat: 20.6360, lng: -103.3660, level: "safe", description: "Módulo de transporte seguro — Tren Ligero L1" },
@@ -205,9 +232,49 @@ export const POI_DATA: PointOfInterest[] = [
   { id: 329, name: "Punto Púrpura — Est. L1 Periférico Norte", type: "punto_purpura", icon: "🟣", lat: 20.7100, lng: -103.3560, level: "safe", description: "L1 norte — módulo seguro" },
   { id: 330, name: "Punto Púrpura — L3 Est. La Normal", type: "punto_purpura", icon: "🟣", lat: 20.6880, lng: -103.3590, level: "safe", description: "L3 estación La Normal" },
   { id: 331, name: "Punto Púrpura — Peribús Periférico-Zapopan", type: "punto_purpura", icon: "🟣", lat: 20.7200, lng: -103.3700, level: "safe", description: "Peribús — parada segura norte" },
+  { id: 2057, name: "Estación Dermatológico", type: "punto_purpura", icon: "🟣", lat: 20.7209, lng: -103.3534, level: "caution", description: "Estación de transporte masivo ZMG (Zapopan) — OSM" },
+  { id: 2058, name: "Estación Centro Cultural Universitario", type: "punto_purpura", icon: "🟣", lat: 20.7393, lng: -103.3822, level: "safe", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2059, name: "Estación Monumental", type: "punto_purpura", icon: "🟣", lat: 20.7045, lng: -103.3260, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2060, name: "Estación Las Liebres", type: "punto_purpura", icon: "🟣", lat: 20.5828, lng: -103.3179, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2061, name: "Estación Las Torres", type: "punto_purpura", icon: "🟣", lat: 20.5680, lng: -103.3109, level: "critical", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2062, name: "Estación Carretera a Chapala", type: "punto_purpura", icon: "🟣", lat: 20.5921, lng: -103.3195, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2063, name: "Estación Las Juntas", type: "punto_purpura", icon: "🟣", lat: 20.6079, lng: -103.3409, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2064, name: "Estación La Tuzanía", type: "punto_purpura", icon: "🟣", lat: 20.7336, lng: -103.4091, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2065, name: "Estación Terminal Sur de Autobuses", type: "punto_purpura", icon: "🟣", lat: 20.6085, lng: -103.4075, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2066, name: "Estación Periférico Sur", type: "punto_purpura", icon: "🟣", lat: 20.6073, lng: -103.4009, level: "caution", description: "Estación de transporte masivo ZMG (Tlaquepaque) — OSM" },
+  { id: 2067, name: "Estación Circunvalación", type: "punto_purpura", icon: "🟣", lat: 20.6964, lng: -103.3304, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2068, name: "Estación Arcos de Zapopan", type: "punto_purpura", icon: "🟣", lat: 20.7413, lng: -103.4075, level: "caution", description: "Estación de transporte masivo ZMG (Zapopan) — OSM" },
+  { id: 2069, name: "Estación Igualdad", type: "punto_purpura", icon: "🟣", lat: 20.7115, lng: -103.3222, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2070, name: "Estación Zoológico", type: "punto_purpura", icon: "🟣", lat: 20.7266, lng: -103.3153, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2071, name: "Estación Avila Camacho", type: "punto_purpura", icon: "🟣", lat: 20.6983, lng: -103.3550, level: "safe", description: "Estación de transporte masivo ZMG (Guadalajara) — OSM" },
+  { id: 2072, name: "Estación Río Nilo", type: "punto_purpura", icon: "🟣", lat: 20.6448, lng: -103.3041, level: "caution", description: "Estación de transporte masivo ZMG (Guadalajara) — OSM" },
+  { id: 2073, name: "Estación Independencia Norte", type: "punto_purpura", icon: "🟣", lat: 20.7204, lng: -103.3160, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2074, name: "Estación El Colli", type: "punto_purpura", icon: "🟣", lat: 20.6491, lng: -103.4437, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2075, name: "Estación Belisario Dominguez", type: "punto_purpura", icon: "🟣", lat: 20.6727, lng: -103.3315, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2076, name: "Estación España", type: "punto_purpura", icon: "🟣", lat: 20.6216, lng: -103.3893, level: "caution", description: "Estación de transporte masivo ZMG (Guadalajara) — OSM" },
+  { id: 2077, name: "Estación Alameda", type: "punto_purpura", icon: "🟣", lat: 20.6802, lng: -103.3392, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2078, name: "Estación 8 de Julio", type: "punto_purpura", icon: "🟣", lat: 20.5867, lng: -103.3825, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2079, name: "Estación El Batán", type: "punto_purpura", icon: "🟣", lat: 20.7283, lng: -103.3447, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2080, name: "Estación Toluquilla", type: "punto_purpura", icon: "🟣", lat: 20.5793, lng: -103.3688, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2081, name: "Estación Parque Metropolitano", type: "punto_purpura", icon: "🟣", lat: 20.6616, lng: -103.4489, level: "safe", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2082, name: "Estación Ciencias De La Salud", type: "punto_purpura", icon: "🟣", lat: 20.6898, lng: -103.3339, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2083, name: "Estación Vallarta", type: "punto_purpura", icon: "🟣", lat: 20.6964, lng: -103.4546, level: "safe", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2084, name: "Estación Aeropuerto", type: "punto_purpura", icon: "🟣", lat: 20.5265, lng: -103.2985, level: "critical", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2085, name: "Estación Zapopan Centro", type: "punto_purpura", icon: "🟣", lat: 20.7205, lng: -103.3869, level: "caution", description: "Estación de transporte masivo ZMG (Zapopan) — OSM" },
+  { id: 2086, name: "Estación Rancho Nuevo", type: "punto_purpura", icon: "🟣", lat: 20.7231, lng: -103.3303, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2087, name: "Estación Zapotlanejo", type: "punto_purpura", icon: "🟣", lat: 20.6864, lng: -103.2578, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2088, name: "Estación Real del Valle", type: "punto_purpura", icon: "🟣", lat: 20.5595, lng: -103.3655, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2089, name: "Estación Agua Azul", type: "punto_purpura", icon: "🟣", lat: 20.6581, lng: -103.3509, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2090, name: "Estación El Bethel", type: "punto_purpura", icon: "🟣", lat: 20.6950, lng: -103.2724, level: "critical", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2091, name: "Estación San Sebastianito", type: "punto_purpura", icon: "🟣", lat: 20.5906, lng: -103.3858, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2092, name: "Estación Estadio Chivas", type: "punto_purpura", icon: "🟣", lat: 20.6874, lng: -103.4553, level: "safe", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2093, name: "Estación Niños Héroes", type: "punto_purpura", icon: "🟣", lat: 20.6635, lng: -103.3482, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2094, name: "Estación La Cantera", type: "punto_purpura", icon: "🟣", lat: 20.7323, lng: -103.3561, level: "caution", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
+  { id: 2095, name: "Estación Patria", type: "punto_purpura", icon: "🟣", lat: 20.6267, lng: -103.3851, level: "caution", description: "Estación de transporte masivo ZMG (Guadalajara) — OSM" },
+  { id: 2096, name: "Estación La Aurora", type: "punto_purpura", icon: "🟣", lat: 20.6624, lng: -103.2856, level: "critical", description: "Estación de transporte masivo ZMG — Fuente: OpenStreetMap" },
 
   // ════════════════════════════════════════════
-  //  MODULOS UNIVERSITARIOS  (28 puntos)
+  //  MODULOS UNIVERSITARIOS  (53 puntos)
   // ════════════════════════════════════════════
 
   { id: 400, name: "Módulo de Seguridad CUCEI", type: "modulo_uni", icon: "🎓", lat: 20.6555, lng: -103.3255, level: "safe", description: "Centro Universitario de Ciencias Exactas" },
@@ -238,6 +305,31 @@ export const POI_DATA: PointOfInterest[] = [
   { id: 425, name: "CULAGOS Extension Guadalajara", type: "modulo_uni", icon: "🎓", lat: 20.6720, lng: -103.3550, level: "safe", description: "UDG extensión metropolitana" },
   { id: 426, name: "UTJ — Universidad Tecnológica de Jalisco", type: "modulo_uni", icon: "🎓", lat: 20.6300, lng: -103.2800, level: "caution", description: "UT Jalisco — zona Tlaquepaque industrial" },
   { id: 427, name: "LAMAR Universidad — Campus Vallarta", type: "modulo_uni", icon: "🎓", lat: 20.6770, lng: -103.3850, level: "safe", description: "Universidad LAMAR — vigilancia" },
+  { id: 2097, name: "Universidad Autonoma de Guadalajara", type: "modulo_uni", icon: "🎓", lat: 20.6954, lng: -103.4196, level: "safe", description: "Campus de educación superior (Avenida Patria 1201) — OSM" },
+  { id: 2098, name: "Preparatoria 6", type: "modulo_uni", icon: "🎓", lat: 20.6070, lng: -103.3479, level: "caution", description: "Campus de educación superior (Avenida Literatura) — OSM" },
+  { id: 2099, name: "Utegra Centro De Estudios Superiores", type: "modulo_uni", icon: "🎓", lat: 20.6663, lng: -103.3974, level: "safe", description: "Campus de educación superior (Avenida Guadalupe 479) — OSM" },
+  { id: 2100, name: "Centro Universitario De Monterrey", type: "modulo_uni", icon: "🎓", lat: 20.6953, lng: -103.3260, level: "caution", description: "Campus de educación superior (Avenida Circunvalacion Dr Atl 377) — OSM" },
+  { id: 2101, name: "Cetis 162", type: "modulo_uni", icon: "🎓", lat: 20.6148, lng: -103.0735, level: "caution", description: "Campus de educación superior (Avenida Guillermo Garcia Talavera 91) — OSM" },
+  { id: 2102, name: "Escuela Preparatoria Tlamatinime", type: "modulo_uni", icon: "🎓", lat: 20.6236, lng: -103.2680, level: "caution", description: "Campus de educación superior (Calle Ramón Corona 15) — OSM" },
+  { id: 2103, name: "Preparatoria Domingo De Alzola", type: "modulo_uni", icon: "🎓", lat: 20.6459, lng: -103.3767, level: "caution", description: "Campus de educación superior (Isla Curazao 2721) — OSM" },
+  { id: 2104, name: "Cetis 14", type: "modulo_uni", icon: "🎓", lat: 20.7368, lng: -103.3646, level: "safe", description: "Campus de educación superior (Calle Paseo de las Acacias 1220) — OSM" },
+  { id: 2105, name: "Universidad De Artes Digitales", type: "modulo_uni", icon: "🎓", lat: 20.6944, lng: -103.3676, level: "safe", description: "Campus de educación superior (Calle Andrés Terán 1106) — OSM" },
+  { id: 2106, name: "Escuela Preparatoria 3", type: "modulo_uni", icon: "🎓", lat: 20.6702, lng: -103.3181, level: "caution", description: "Campus de educación superior (Gomez De Mendiola) — OSM" },
+  { id: 2107, name: "Preparatoria 12", type: "modulo_uni", icon: "🎓", lat: 20.6585, lng: -103.3279, level: "critical", description: "Campus de educación superior (Corregidora 500) — OSM" },
+  { id: 2108, name: "Uea Centro Universitario", type: "modulo_uni", icon: "🎓", lat: 20.6812, lng: -103.3733, level: "safe", description: "Campus de educación superior (Avenida de las Américas 250) — OSM" },
+  { id: 2109, name: "Preparatoria Santa Maria Tequepexpan", type: "modulo_uni", icon: "🎓", lat: 20.6005, lng: -103.3993, level: "caution", description: "Campus de educación superior (Zaragoza 79) — OSM" },
+  { id: 2110, name: "Preparatoria Tlaquepaque", type: "modulo_uni", icon: "🎓", lat: 20.6415, lng: -103.3149, level: "caution", description: "Campus de educación superior (Calle Cruz Verde 261) — OSM" },
+  { id: 2111, name: "Centro Universitario De La Cienega Sede Cefereso", type: "modulo_uni", icon: "🎓", lat: 20.5697, lng: -103.1532, level: "caution", description: "Campus de educación superior (Kilometro 17. 5 Carretera Libre A Zapotlanejo) — OSM" },
+  { id: 2112, name: "Centro Universitario de Arte, Arquitectura y Diseño - CUAAD", type: "modulo_uni", icon: "🎓", lat: 20.7405, lng: -103.3122, level: "caution", description: "Campus de educación superior (Calzada Independencia Norte 5075) — OSM" },
+  { id: 2113, name: "Bachillerato Tecnologico Guadalajara", type: "modulo_uni", icon: "🎓", lat: 20.6718, lng: -103.3491, level: "caution", description: "Campus de educación superior (Calle Miguel Blanco 971) — OSM" },
+  { id: 2114, name: "Escuela Normal Superior De Jalisco", type: "modulo_uni", icon: "🎓", lat: 20.7114, lng: -103.3360, level: "caution", description: "Campus de educación superior (Lisboa 488) — OSM" },
+  { id: 2115, name: "Universidad Marista de Guadalajara", type: "modulo_uni", icon: "🎓", lat: 20.6342, lng: -103.4072, level: "safe", description: "Campus de educación superior (Marcelino Champagnat 2981, Zapopan) — OSM" },
+  { id: 2116, name: "Escuela Preparatoria 4", type: "modulo_uni", icon: "🎓", lat: 20.6402, lng: -103.3254, level: "critical", description: "Campus de educación superior (Calle Torrecillas) — OSM" },
+  { id: 2117, name: "Bachillerato De La Universidad Cuauhtemoc Plantel Guadalajara", type: "modulo_uni", icon: "🎓", lat: 20.6919, lng: -103.4675, level: "safe", description: "Campus de educación superior (Avenida Del Bajio 5901) — OSM" },
+  { id: 2118, name: "Preparatoria Lope De Vega", type: "modulo_uni", icon: "🎓", lat: 20.6771, lng: -103.3655, level: "safe", description: "Campus de educación superior (Avenida Hidalgo 1330) — OSM" },
+  { id: 2119, name: "Centro Universitario Guadalajara Lamar", type: "modulo_uni", icon: "🎓", lat: 20.6707, lng: -103.3680, level: "safe", description: "Campus de educación superior (Calle José Guadalupe Zuno Hernández 1964) — OSM" },
+  { id: 2120, name: "Centro Universitario Angloamericano Plantel Guadalajara", type: "modulo_uni", icon: "🎓", lat: 20.6775, lng: -103.3797, level: "safe", description: "Campus de educación superior (Calle Justo Sierra 2499) — OSM" },
+  { id: 2121, name: "Centro Universitario UTEG", type: "modulo_uni", icon: "🎓", lat: 20.6764, lng: -103.3423, level: "caution", description: "Campus de educación superior (Heroes Ferrocarrileros 1325) — OSM" },
 
   // ════════════════════════════════════════════
   //  TOTEMS C5  (42 puntos)
@@ -287,7 +379,7 @@ export const POI_DATA: PointOfInterest[] = [
   { id: 541, name: "Tótem C5 — Carretera a Chapala km 15", type: "totem_c5", icon: "🆘", lat: 20.5500, lng: -103.2650, level: "caution", description: "C5 corredor Chapala" },
 
   // ════════════════════════════════════════════
-  //  SENDEROS SEGUROS  (36 puntos)
+  //  SENDEROS SEGUROS  (71 puntos)
   // ════════════════════════════════════════════
 
   { id: 600, name: "Sendero Seguro — Av. Chapultepec", type: "sendero_seguro", icon: "🛤️", lat: 20.6700, lng: -103.3750, level: "safe", description: "Corredor iluminado Chapultepec — 2.8 km" },
@@ -326,9 +418,44 @@ export const POI_DATA: PointOfInterest[] = [
   { id: 633, name: "Sendero Seguro — Ciclovia Alcalde-Belisario", type: "sendero_seguro", icon: "🛤️", lat: 20.6900, lng: -103.3490, level: "safe", description: "Ciclovía con alumbrado LED" },
   { id: 634, name: "Sendero Seguro — Tlajomulco — Paseo Santa Fe", type: "sendero_seguro", icon: "🛤️", lat: 20.5270, lng: -103.4080, level: "caution", description: "Andador residencial zona sur" },
   { id: 635, name: "Sendero Seguro — Av. Normalistas", type: "sendero_seguro", icon: "🛤️", lat: 20.6870, lng: -103.3580, level: "safe", description: "Corredor con vigilancia universitaria" },
+  { id: 2122, name: "Parque Jerez", type: "sendero_seguro", icon: "🛤️", lat: 20.7083, lng: -103.3452, level: "caution", description: "Espacio público recreativo ZMG (Guadalajara) — OSM" },
+  { id: 2123, name: "Parque Juan Manuel", type: "sendero_seguro", icon: "🛤️", lat: 20.6785, lng: -103.3618, level: "safe", description: "Espacio público recreativo ZMG (Calle Juan Manuel, Guadalajara) — OSM" },
+  { id: 2124, name: "Parque Lineal De Avenida México", type: "sendero_seguro", icon: "🛤️", lat: 20.6785, lng: -103.3986, level: "safe", description: "Espacio público recreativo ZMG (Avenida México) — OSM" },
+  { id: 2125, name: "Parque Ávila Camacho", type: "sendero_seguro", icon: "🛤️", lat: 20.7116, lng: -103.3725, level: "safe", description: "Espacio público recreativo ZMG (Manuel Ávila Camacho 2700, Guadalajara) — OSM" },
+  { id: 2126, name: "parque 1574", type: "sendero_seguro", icon: "🛤️", lat: 20.6420, lng: -103.2865, level: "caution", description: "Espacio público recreativo ZMG (Calle Lola Álvarez Bravo 1574, Guadalajara) — OSM" },
+  { id: 2127, name: "Parque del Gato Negro", type: "sendero_seguro", icon: "🛤️", lat: 20.6293, lng: -103.4323, level: "caution", description: "Espacio público recreativo ZMG (Calle Pedro Simón Laplace, Zapopan) — OSM" },
+  { id: 2128, name: "Parque Condominio Bahía", type: "sendero_seguro", icon: "🛤️", lat: 20.6026, lng: -103.4150, level: "caution", description: "Espacio público recreativo ZMG (Bahia de Acapulco 3039, Tlaquepaque) — OSM" },
+  { id: 2129, name: "Parque Rio Lerma", type: "sendero_seguro", icon: "🛤️", lat: 20.5880, lng: -103.1357, level: "caution", description: "Espacio público recreativo ZMG (Paseo del Andariego 124, Zapotlanejo) — OSM" },
+  { id: 2130, name: "Parque Félix Palavicini", type: "sendero_seguro", icon: "🛤️", lat: 20.7044, lng: -103.3489, level: "caution", description: "Espacio público recreativo ZMG (Calle Félix Palavicini, Guadalajara) — OSM" },
+  { id: 2131, name: "Parque Atemajac", type: "sendero_seguro", icon: "🛤️", lat: 20.7154, lng: -103.3527, level: "caution", description: "Espacio público recreativo ZMG (La Fábrica, Guadalajara) — OSM" },
+  { id: 2132, name: "Parque Filipinas", type: "sendero_seguro", icon: "🛤️", lat: 20.6574, lng: -103.3304, level: "critical", description: "Espacio público recreativo ZMG (Avenida Salvador López Chávez, Guadalajara) — OSM" },
+  { id: 2133, name: "Parque de la 30 y la 13", type: "sendero_seguro", icon: "🛤️", lat: 20.6257, lng: -103.3767, level: "caution", description: "Espacio público recreativo ZMG (Othón Blanco Cáceres, GUADALAJARA JALISCO) — OSM" },
+  { id: 2134, name: "Jardín Botánico “Villa de Cigales”", type: "sendero_seguro", icon: "🛤️", lat: 20.6851, lng: -103.3445, level: "caution", description: "Espacio público recreativo ZMG (Guadalajara) — OSM" },
+  { id: 2135, name: "Parque Lineal Aurelio Ortega", type: "sendero_seguro", icon: "🛤️", lat: 20.7215, lng: -103.3849, level: "caution", description: "Espacio público recreativo ZMG (Zapopan) — OSM" },
+  { id: 2136, name: "Parque Belcanto", type: "sendero_seguro", icon: "🛤️", lat: 20.5597, lng: -103.3888, level: "safe", description: "Espacio público recreativo ZMG (Avenida Belcanto, Tlajomulco de Zúñiga) — OSM" },
+  { id: 2137, name: "Parque Paseos del Sol", type: "sendero_seguro", icon: "🛤️", lat: 20.6346, lng: -103.4350, level: "caution", description: "Espacio público recreativo ZMG (Calle Rinconada de Cáceres, Zapopan) — OSM" },
+  { id: 2138, name: "Parque lineal de Alva", type: "sendero_seguro", icon: "🛤️", lat: 20.7926, lng: -103.4230, level: "caution", description: "Espacio público recreativo ZMG (Av. C, Zapopan) — OSM" },
+  { id: 2139, name: "Parque Miguel Serratos Ascencio", type: "sendero_seguro", icon: "🛤️", lat: 20.6390, lng: -103.4380, level: "caution", description: "Espacio público recreativo ZMG (Zapopan) — OSM" },
+  { id: 2140, name: "Parque Dr. Blass Morgado", type: "sendero_seguro", icon: "🛤️", lat: 20.6322, lng: -103.4194, level: "safe", description: "Espacio público recreativo ZMG (Zapopan) — OSM" },
+  { id: 2141, name: "Parque Caja De Agua", type: "sendero_seguro", icon: "🛤️", lat: 20.6702, lng: -103.3845, level: "safe", description: "Espacio público recreativo ZMG (Avenida de los Arcos) — OSM" },
+  { id: 2142, name: "Parque Centenario", type: "sendero_seguro", icon: "🛤️", lat: 20.6915, lng: -103.2839, level: "critical", description: "Espacio público recreativo ZMG (Calle Hacienda de Tala 3322, Guadalajara) — OSM" },
+  { id: 2143, name: "Kiosco Jardín la Aurora", type: "sendero_seguro", icon: "🛤️", lat: 20.6619, lng: -103.2827, level: "critical", description: "Espacio público recreativo ZMG (Av. Francisco Javier Mina) — OSM" },
+  { id: 2144, name: "Parque Lomas de Santa Anita", type: "sendero_seguro", icon: "🛤️", lat: 20.5007, lng: -103.4996, level: "caution", description: "Espacio público recreativo ZMG (Paseo de la Cañada Pte., tlajomulco) — OSM" },
+  { id: 2145, name: "Parque Vasco de Quiroga", type: "sendero_seguro", icon: "🛤️", lat: 20.5837, lng: -103.1376, level: "caution", description: "Espacio público recreativo ZMG (Avenida Los Pinos 123, Zapotlanejo) — OSM" },
+  { id: 2146, name: "Parque Hundido Santa Maria", type: "sendero_seguro", icon: "🛤️", lat: 20.6861, lng: -103.3154, level: "critical", description: "Espacio público recreativo ZMG (Calle Santa Beatriz) — OSM" },
+  { id: 2147, name: "Parque \"El circuito\"", type: "sendero_seguro", icon: "🛤️", lat: 20.7551, lng: -103.3753, level: "safe", description: "Espacio público recreativo ZMG (zapopan) — OSM" },
+  { id: 2148, name: "Parque Metropolitano", type: "sendero_seguro", icon: "🛤️", lat: 20.6723, lng: -103.4404, level: "caution", description: "Espacio público recreativo ZMG (Calle Ludwig Van Beethoven 5800, Zapopan) — OSM" },
+  { id: 2149, name: "Parque de Los Novelistas", type: "sendero_seguro", icon: "🛤️", lat: 20.6851, lng: -103.4308, level: "caution", description: "Espacio público recreativo ZMG — Fuente: OpenStreetMap" },
+  { id: 2150, name: "Parque Líneal Campo Real", type: "sendero_seguro", icon: "🛤️", lat: 20.7887, lng: -103.4452, level: "caution", description: "Espacio público recreativo ZMG — Fuente: OpenStreetMap" },
+  { id: 2151, name: "Parque Monarquía Inglesa", type: "sendero_seguro", icon: "🛤️", lat: 20.7533, lng: -103.3929, level: "safe", description: "Espacio público recreativo ZMG — Fuente: OpenStreetMap" },
+  { id: 2152, name: "Parque Jardines de Chapalita", type: "sendero_seguro", icon: "🛤️", lat: 20.6600, lng: -103.4409, level: "safe", description: "Espacio público recreativo ZMG — Fuente: OpenStreetMap" },
+  { id: 2153, name: "Parque de Cd. Bugambilias", type: "sendero_seguro", icon: "🛤️", lat: 20.6025, lng: -103.4485, level: "caution", description: "Espacio público recreativo ZMG — Fuente: OpenStreetMap" },
+  { id: 2154, name: "Parque Monraz", type: "sendero_seguro", icon: "🛤️", lat: 20.6815, lng: -103.3951, level: "safe", description: "Espacio público recreativo ZMG — Fuente: OpenStreetMap" },
+  { id: 2155, name: "parque jardines del sauz", type: "sendero_seguro", icon: "🛤️", lat: 20.6264, lng: -103.3964, level: "caution", description: "Espacio público recreativo ZMG — Fuente: OpenStreetMap" },
+  { id: 2156, name: "Parque Rinconada del Valle", type: "sendero_seguro", icon: "🛤️", lat: 20.6766, lng: -103.2795, level: "critical", description: "Espacio público recreativo ZMG — Fuente: OpenStreetMap" },
 
   // ════════════════════════════════════════════
-  //  REFUGIOS / ALBERGUES  (12 puntos)
+  //  REFUGIOS / ALBERGUES  (15 puntos)
   // ════════════════════════════════════════════
 
   { id: 700, name: "Refugio DIF Jalisco para Mujeres", type: "refugio", icon: "🏠", lat: 20.6620, lng: -103.3650, level: "safe", description: "Refugio estatal para mujeres víctimas de violencia" },
@@ -343,9 +470,12 @@ export const POI_DATA: PointOfInterest[] = [
   { id: 709, name: "DIF Tonalá — Casa de Día", type: "refugio", icon: "🏠", lat: 20.6240, lng: -103.2350, level: "caution", description: "Asistencia temporal diurna" },
   { id: 710, name: "Albergue Cruz Roja Emergencias", type: "refugio", icon: "🏠", lat: 20.6640, lng: -103.3580, level: "safe", description: "Albergue para situaciones de emergencia y desastres" },
   { id: 711, name: "DIF Tlajomulco — Refugio Temporal", type: "refugio", icon: "🏠", lat: 20.4740, lng: -103.4440, level: "caution", description: "Refugio temporal municipal sur ZMG" },
+  { id: 2157, name: "DIF Tlaquepaque Caic San Pedrito", type: "refugio", icon: "🏠", lat: 20.6149, lng: -103.2878, level: "caution", description: "Centro de asistencia social / albergue (Puerto Campeche 1) — OSM" },
+  { id: 2158, name: "Asilo San José", type: "refugio", icon: "🏠", lat: 20.7192, lng: -103.3705, level: "safe", description: "Centro de asistencia social / albergue — Fuente: OpenStreetMap" },
+  { id: 2159, name: "Sistema para el Desarrollo Integral de la Familia del Municipio de Guadalajara (DIF Guadalajara)", type: "refugio", icon: "🏠", lat: 20.6862, lng: -103.3812, level: "safe", description: "Centro de asistencia social / albergue — Fuente: OpenStreetMap" },
 
   // ════════════════════════════════════════════
-  //  CAJEROS SEGUROS  (18 puntos)
+  //  CAJEROS SEGUROS  (53 puntos)
   // ════════════════════════════════════════════
 
   { id: 800, name: "Cajero Seguro — Plaza Galerías", type: "cajero_seguro", icon: "🏧", lat: 20.6810, lng: -103.3970, level: "safe", description: "Zona ATM con vigilancia y CCTV en plaza comercial" },
@@ -366,9 +496,44 @@ export const POI_DATA: PointOfInterest[] = [
   { id: 815, name: "Cajero Seguro — Walmart Mariano Otero", type: "cajero_seguro", icon: "🏧", lat: 20.6400, lng: -103.4030, level: "safe", description: "Cajero dentro de tienda vigilada" },
   { id: 816, name: "Cajero Seguro — Centro Comercial Tonalá", type: "cajero_seguro", icon: "🏧", lat: 20.6260, lng: -103.2400, level: "caution", description: "ATM en plaza comercial local" },
   { id: 817, name: "Cajero Seguro — HEB López Mateos", type: "cajero_seguro", icon: "🏧", lat: 20.6700, lng: -103.3960, level: "safe", description: "ATM en tienda con seguridad privada" },
+  { id: 2160, name: "Cajero / Sucursal Banregio — Avenida Mariano Otero", type: "cajero_seguro", icon: "🏧", lat: 20.6382, lng: -103.4199, level: "safe", description: "Cajero en sucursal bancaria establecida (Avenida Mariano Otero 5000, Zapopan) — OSM" },
+  { id: 2161, name: "Cajero / Sucursal Banco HSBC — Calzada Independencia", type: "cajero_seguro", icon: "🏧", lat: 20.6982, lng: -103.3298, level: "caution", description: "Cajero en sucursal bancaria establecida (Calzada Independencia, Guadalajara) — OSM" },
+  { id: 2162, name: "Cajero / Sucursal BanCoppel — Avenida Nicolás Copérnico", type: "cajero_seguro", icon: "🏧", lat: 20.6562, lng: -103.4328, level: "safe", description: "Cajero en sucursal bancaria establecida (Avenida Nicolás Copérnico 950, Zapopan) — OSM" },
+  { id: 2163, name: "Cajero / Sucursal Santander - Mercado del Mar — Calle Pino Suárez", type: "cajero_seguro", icon: "🏧", lat: 20.7285, lng: -103.3905, level: "caution", description: "Cajero en sucursal bancaria establecida (Calle Pino Suárez 345) — OSM" },
+  { id: 2164, name: "Cajero / Sucursal BBVA México — Avenida Santa Margarita", type: "cajero_seguro", icon: "🏧", lat: 20.7312, lng: -103.4087, level: "caution", description: "Cajero en sucursal bancaria establecida (Avenida Santa Margarita) — OSM" },
+  { id: 2165, name: "Cajero / Sucursal Scotiabank — Avenida Guadalupe", type: "cajero_seguro", icon: "🏧", lat: 20.6589, lng: -103.4454, level: "safe", description: "Cajero en sucursal bancaria establecida (Avenida Guadalupe 6703, Zapopan) — OSM" },
+  { id: 2166, name: "Cajero / Sucursal BBVA Bancomer — Circunvalación Doctor Atl", type: "cajero_seguro", icon: "🏧", lat: 20.6918, lng: -103.3125, level: "critical", description: "Cajero en sucursal bancaria establecida (Circunvalación Doctor Atl 1580, Guadalajara) — OSM" },
+  { id: 2167, name: "Cajero / Sucursal Banco Santander — Select", type: "cajero_seguro", icon: "🏧", lat: 20.6636, lng: -103.4019, level: "safe", description: "Cajero en sucursal bancaria establecida (Avenida de las Rosas) — OSM" },
+  { id: 2168, name: "Cajero / Sucursal Santander — Calzada Norte", type: "cajero_seguro", icon: "🏧", lat: 20.6826, lng: -103.4456, level: "safe", description: "Cajero en sucursal bancaria establecida (Calzada Norte) — OSM" },
+  { id: 2169, name: "Cajero / Sucursal Banregio — Calzada Lázaro Cárdenas", type: "cajero_seguro", icon: "🏧", lat: 20.6719, lng: -103.4080, level: "safe", description: "Cajero en sucursal bancaria establecida (Calzada Lázaro Cárdenas 4124, Zapopan) — OSM" },
+  { id: 2170, name: "Cajero / Sucursal Banregio — Avenida Ignacio L. Vallarta", type: "cajero_seguro", icon: "🏧", lat: 20.6748, lng: -103.3700, level: "safe", description: "Cajero en sucursal bancaria establecida (Avenida Ignacio L. Vallarta 1512, Guadalajara) — OSM" },
+  { id: 2171, name: "Cajero / Sucursal Banco Santander — Avenida Netzahualcoyotl", type: "cajero_seguro", icon: "🏧", lat: 20.6510, lng: -103.4063, level: "safe", description: "Cajero en sucursal bancaria establecida (Avenida Netzahualcoyotl 613) — OSM" },
+  { id: 2172, name: "Cajero / Sucursal BanBajío — Avenida Niños Héroes", type: "cajero_seguro", icon: "🏧", lat: 20.6671, lng: -103.3610, level: "caution", description: "Cajero en sucursal bancaria establecida (Avenida Niños Héroes 1590, Guadalajara) — OSM" },
+  { id: 2173, name: "Cajero / Sucursal Banco Santander — Av. México 3870, México, 45120 Zapopan, Jal.", type: "cajero_seguro", icon: "🏧", lat: 20.6782, lng: -103.4047, level: "safe", description: "Cajero en sucursal bancaria establecida (Av. México 3870, México, 45120 Zapopan, Jal., Guadalajara) — OSM" },
+  { id: 2174, name: "Cajero / Sucursal Banorte — NIÑOS HEROES", type: "cajero_seguro", icon: "🏧", lat: 20.6663, lng: -103.3888, level: "safe", description: "Cajero en sucursal bancaria establecida (NIÑOS HEROES 2967) — OSM" },
+  { id: 2175, name: "Cajero / Sucursal BBVA Bancomer — Avenida 16 de Septiembre", type: "cajero_seguro", icon: "🏧", lat: 20.6745, lng: -103.3471, level: "caution", description: "Cajero en sucursal bancaria establecida (Avenida 16 de Septiembre, Guadalajara) — OSM" },
+  { id: 2176, name: "Cajero / Sucursal Banregio — Avenida 8 de Julio", type: "cajero_seguro", icon: "🏧", lat: 20.6420, lng: -103.3640, level: "caution", description: "Cajero en sucursal bancaria establecida (Avenida 8 de Julio 2430, Guadalajara) — OSM" },
+  { id: 2177, name: "Cajero / Sucursal Banamex — Avenida Adolfo López Mateos Sur", type: "cajero_seguro", icon: "🏧", lat: 20.6361, lng: -103.4125, level: "safe", description: "Cajero en sucursal bancaria establecida (Avenida Adolfo López Mateos Sur, Zapopan) — OSM" },
+  { id: 2178, name: "Cajero / Sucursal Banregio — Avenida Mandarina", type: "cajero_seguro", icon: "🏧", lat: 20.6576, lng: -103.3819, level: "safe", description: "Cajero en sucursal bancaria establecida (Avenida Mandarina 1076, Guadalajara) — OSM" },
+  { id: 2179, name: "Cajero / Sucursal BBVA — Av Jesús Michel Gonzalez", type: "cajero_seguro", icon: "🏧", lat: 20.5853, lng: -103.3852, level: "caution", description: "Cajero en sucursal bancaria establecida (Av Jesús Michel Gonzalez, Tlaquepaque) — OSM" },
+  { id: 2180, name: "Cajero / Sucursal Banco Santander — Calzada Lázaro Cárdenas", type: "cajero_seguro", icon: "🏧", lat: 20.6486, lng: -103.3649, level: "caution", description: "Cajero en sucursal bancaria establecida (Calzada Lázaro Cárdenas 1393) — OSM" },
+  { id: 2181, name: "Cajero / Sucursal Banregio — Lateral de López Mateos Sur", type: "cajero_seguro", icon: "🏧", lat: 20.6272, lng: -103.4182, level: "caution", description: "Cajero en sucursal bancaria establecida (Lateral de López Mateos Sur 5561, Zapopan) — OSM" },
+  { id: 2182, name: "Cajero / Sucursal Santander — Avenida 8 de Julio", type: "cajero_seguro", icon: "🏧", lat: 20.6494, lng: -103.3602, level: "caution", description: "Cajero en sucursal bancaria establecida (Avenida 8 de Julio 2660) — OSM" },
+  { id: 2183, name: "Cajero / Sucursal Bancomer — Calzada Constituyentes", type: "cajero_seguro", icon: "🏧", lat: 20.7268, lng: -103.3674, level: "caution", description: "Cajero en sucursal bancaria establecida (Calzada Constituyentes, Col. Constitución) — OSM" },
+  { id: 2184, name: "Cajero / Sucursal Banco Azteca — Anillo Periférico Norte Manuel Gómez Morín", type: "cajero_seguro", icon: "🏧", lat: 20.7419, lng: -103.3873, level: "safe", description: "Cajero en sucursal bancaria establecida (Anillo Periférico Norte Manuel Gómez Morín 893) — OSM" },
+  { id: 2185, name: "Cajero / Sucursal Banorte — Avenida Guadalupe", type: "cajero_seguro", icon: "🏧", lat: 20.6594, lng: -103.4365, level: "caution", description: "Cajero en sucursal bancaria establecida (Avenida Guadalupe 6000-16, Zapopan) — OSM" },
+  { id: 2186, name: "Cajero / Sucursal BanBajío — Porta Real", type: "cajero_seguro", icon: "🏧", lat: 20.7279, lng: -103.4530, level: "caution", description: "Cajero en sucursal bancaria establecida (Porta Real 4035) — OSM" },
+  { id: 2187, name: "Cajero / Sucursal Banamex — Juarez Eje Sur", type: "cajero_seguro", icon: "🏧", lat: 20.4660, lng: -103.4483, level: "caution", description: "Cajero en sucursal bancaria establecida (Juarez Eje Sur) — OSM" },
+  { id: 2188, name: "Cajero / Sucursal Santander — Zona CUCEA / Valle de los Molinos", type: "cajero_seguro", icon: "🏧", lat: 20.7395, lng: -103.3802, level: "safe", description: "Cajero en sucursal bancaria establecida — Fuente: OpenStreetMap" },
+  { id: 2189, name: "Cajero / Sucursal Scotiabank — Colonia Seattle / La Tuzanía", type: "cajero_seguro", icon: "🏧", lat: 20.7298, lng: -103.4347, level: "caution", description: "Cajero en sucursal bancaria establecida — Fuente: OpenStreetMap" },
+  { id: 2190, name: "Cajero / Sucursal HSBC — Loma Dorada", type: "cajero_seguro", icon: "🏧", lat: 20.6407, lng: -103.2782, level: "caution", description: "Cajero en sucursal bancaria establecida — Fuente: OpenStreetMap" },
+  { id: 2191, name: "Cajero / Sucursal Banorte — Chapalita / Ciudad del Sol", type: "cajero_seguro", icon: "🏧", lat: 20.6341, lng: -103.4263, level: "caution", description: "Cajero en sucursal bancaria establecida — Fuente: OpenStreetMap" },
+  { id: 2192, name: "Cajero / Sucursal BBVA México — Huentitán El Alto", type: "cajero_seguro", icon: "🏧", lat: 20.7038, lng: -103.3469, level: "caution", description: "Cajero en sucursal bancaria establecida — Fuente: OpenStreetMap" },
+  { id: 2193, name: "Cajero / Sucursal Bancomer — Chapalita / Ciudad del Sol", type: "cajero_seguro", icon: "🏧", lat: 20.6365, lng: -103.3971, level: "safe", description: "Cajero en sucursal bancaria establecida — Fuente: OpenStreetMap" },
+  { id: 2194, name: "Cajero / Sucursal Scotiabank — Colli Urbano", type: "cajero_seguro", icon: "🏧", lat: 20.6749, lng: -103.4298, level: "caution", description: "Cajero en sucursal bancaria establecida — Fuente: OpenStreetMap" },
 
   // ════════════════════════════════════════════
-  //  FARMACIAS 24H  (20 puntos)
+  //  FARMACIAS 24H  (65 puntos)
   // ════════════════════════════════════════════
 
   { id: 900, name: "Farmacia Guadalajara — Av. México 2200", type: "farmacia_24h", icon: "💊", lat: 20.6800, lng: -103.3780, level: "safe", description: "Farmacia 24 horas — zona Providencia" },
@@ -391,9 +556,54 @@ export const POI_DATA: PointOfInterest[] = [
   { id: 917, name: "Farmacia Benavides — Andares Zapopan", type: "farmacia_24h", icon: "💊", lat: 20.7010, lng: -103.4230, level: "safe", description: "Farmacia 24h — zona comercial poniente" },
   { id: 918, name: "Farmacia Guadalajara — Calzada Independencia 500", type: "farmacia_24h", icon: "💊", lat: 20.6700, lng: -103.3400, level: "caution", description: "Farmacia 24h — eje centro" },
   { id: 919, name: "Farmacia Guadalajara — Zapotlanejo Centro", type: "farmacia_24h", icon: "💊", lat: 20.6230, lng: -103.0690, level: "caution", description: "Farmacia 24h — municipio periférico" },
+  { id: 2195, name: "Farmacia G — Avenida Belisario Domínguez", type: "farmacia_24h", icon: "💊", lat: 20.6895, lng: -103.3245, level: "critical", description: "Farmacia 24 horas verificada (Avenida Belisario Domínguez) — OSM" },
+  { id: 2196, name: "Farmacia Guadalajara Santa Rosalia II", type: "farmacia_24h", icon: "💊", lat: 20.6351, lng: -103.2758, level: "caution", description: "Farmacia 24 horas verificada (Santa Rosalia) — OSM" },
+  { id: 2197, name: "Farmacia Guadalajara — Avenida Tepeyac", type: "farmacia_24h", icon: "💊", lat: 20.6520, lng: -103.4408, level: "caution", description: "Farmacia 24 horas verificada (Avenida Tepeyac 1332, Zapopan) — OSM" },
+  { id: 2198, name: "Farmacias del Ahorro — Avenida de La Calma", type: "farmacia_24h", icon: "💊", lat: 20.6359, lng: -103.4160, level: "safe", description: "Farmacia 24 horas verificada (Avenida de La Calma) — OSM" },
+  { id: 2199, name: "Farmacia Guadalajara - Av. Ávila Camacho — Avenida Manuel Ávila Camacho", type: "farmacia_24h", icon: "💊", lat: 20.7176, lng: -103.3841, level: "caution", description: "Farmacia 24 horas verificada (Avenida Manuel Ávila Camacho 950) — OSM" },
+  { id: 2200, name: "Farmacia Guadalajara — Boulevard Bugambilias", type: "farmacia_24h", icon: "💊", lat: 20.6013, lng: -103.4483, level: "caution", description: "Farmacia 24 horas verificada (Boulevard Bugambilias 2299, Zapopan) — OSM" },
+  { id: 2201, name: "Farmacia Guadalajara — Avenida Terranova", type: "farmacia_24h", icon: "💊", lat: 20.6823, lng: -103.3873, level: "safe", description: "Farmacia 24 horas verificada (Avenida Terranova 2204) — OSM" },
+  { id: 2202, name: "Farmacias Guadalajara — Avenida Acueducto", type: "farmacia_24h", icon: "💊", lat: 20.7044, lng: -103.4031, level: "safe", description: "Farmacia 24 horas verificada (Avenida Acueducto 3571) — OSM" },
+  { id: 2203, name: "Farmacias del Ahorro — Prol Av Lopez Mateos Sur", type: "farmacia_24h", icon: "💊", lat: 20.6069, lng: -103.4325, level: "caution", description: "Farmacia 24 horas verificada (Prol Av Lopez Mateos Sur 1005) — OSM" },
+  { id: 2204, name: "Farmacia Guadalajara — Ma. Gpe. Martínez de Hernández Loza", type: "farmacia_24h", icon: "💊", lat: 20.6941, lng: -103.2800, level: "critical", description: "Farmacia 24 horas verificada (Ma. Gpe. Martínez de Hernández Loza 3074) — OSM" },
+  { id: 2205, name: "Farmacia Guadalajara — Prolongación Pino Suárez", type: "farmacia_24h", icon: "💊", lat: 20.7324, lng: -103.3897, level: "safe", description: "Farmacia 24 horas verificada (Prolongación Pino Suárez 1127) — OSM" },
+  { id: 2206, name: "Farmacia Guadalajara — Calle Puerto Tampico", type: "farmacia_24h", icon: "💊", lat: 20.6417, lng: -103.4574, level: "caution", description: "Farmacia 24 horas verificada (Calle Puerto Tampico 1752) — OSM" },
+  { id: 2207, name: "Farmacia Guadalajara — Avenida Manuel J. Clouthier", type: "farmacia_24h", icon: "💊", lat: 20.6667, lng: -103.4193, level: "safe", description: "Farmacia 24 horas verificada (Avenida Manuel J. Clouthier 559) — OSM" },
+  { id: 2208, name: "Farmacias del Ahorro — Guadalajara - Jiquilpan", type: "farmacia_24h", icon: "💊", lat: 20.5708, lng: -103.4562, level: "caution", description: "Farmacia 24 horas verificada (Guadalajara - Jiquilpan) — OSM" },
+  { id: 2209, name: "Farmacia Guadalajara — Calle 12 de Diciembre", type: "farmacia_24h", icon: "💊", lat: 20.6581, lng: -103.3979, level: "safe", description: "Farmacia 24 horas verificada (Calle 12 de Diciembre 3090) — OSM" },
+  { id: 2210, name: "Farmacia Guadalajara — Avenida de las Américas", type: "farmacia_24h", icon: "💊", lat: 20.7134, lng: -103.3843, level: "safe", description: "Farmacia 24 horas verificada (Avenida de las Américas 1254) — OSM" },
+  { id: 2211, name: "FARMACIAS BENAVIDES SUC JARDINES DEL BOSQUE - NH 2770A JAL — NIÑOS HÉROES", type: "farmacia_24h", icon: "💊", lat: 20.6666, lng: -103.3855, level: "safe", description: "Sucursal farmacéutica de cadena (NIÑOS HÉROES 2770.0 A) — OSM" },
+  { id: 2212, name: "FARMACIAS GUADALAJARA — ESTEBAN ALATORRE", type: "farmacia_24h", icon: "💊", lat: 20.6812, lng: -103.3357, level: "caution", description: "Sucursal farmacéutica de cadena (ESTEBAN ALATORRE 165) — OSM" },
+  { id: 2213, name: "FARMACIAS BENAVIDES SUC MANUEL ACUNA JAL — MANUEL ACUÑA", type: "farmacia_24h", icon: "💊", lat: 20.6847, lng: -103.3932, level: "safe", description: "Sucursal farmacéutica de cadena (MANUEL ACUÑA 562.0) — OSM" },
+  { id: 2214, name: "Benavides — Avenida Ignacio L. Vallarta", type: "farmacia_24h", icon: "💊", lat: 20.6747, lng: -103.3825, level: "safe", description: "Sucursal farmacéutica de cadena (Avenida Ignacio L. Vallarta 2488) — OSM" },
+  { id: 2215, name: "FARMACIAS GUADALAJARA — JAVIER MINA", type: "farmacia_24h", icon: "💊", lat: 20.6677, lng: -103.3145, level: "caution", description: "Sucursal farmacéutica de cadena (JAVIER MINA 1450.0) — OSM" },
+  { id: 2216, name: "FARMACIAS BENAVIDES SUC ISLA RAZA JAL — ISLA RASA", type: "farmacia_24h", icon: "💊", lat: 20.6326, lng: -103.3825, level: "caution", description: "Sucursal farmacéutica de cadena (ISLA RASA 1988.0) — OSM" },
+  { id: 2217, name: "FARMACIAS GUADALAJARA — JOSÉ MARÍA IGLESIAS", type: "farmacia_24h", icon: "💊", lat: 20.6794, lng: -103.2887, level: "critical", description: "Sucursal farmacéutica de cadena (JOSÉ MARÍA IGLESIAS 3240.0) — OSM" },
+  { id: 2218, name: "FARMACIAS BENAVIDES SUC PARQUES DEL NILO 650 JAL — CIPRIANO CAMPOS", type: "farmacia_24h", icon: "💊", lat: 20.6507, lng: -103.2876, level: "caution", description: "Sucursal farmacéutica de cadena (CIPRIANO CAMPOS 650.0) — OSM" },
+  { id: 2219, name: "FARMACIAS GUADALAJARA — PASEO DE LA ARBOLEDA", type: "farmacia_24h", icon: "💊", lat: 20.6488, lng: -103.3866, level: "safe", description: "Sucursal farmacéutica de cadena (PASEO DE LA ARBOLEDA 2500.0 0) — OSM" },
+  { id: 2220, name: "Farmacia Guadalajara — Fidel Velázquez Sánchez", type: "farmacia_24h", icon: "💊", lat: 20.7126, lng: -103.3499, level: "caution", description: "Sucursal farmacéutica de cadena (Fidel Velázquez Sánchez 1199) — OSM" },
+  { id: 2221, name: "FARMACIAS GUADALAJARA — ARTESANOS", type: "farmacia_24h", icon: "💊", lat: 20.6857, lng: -103.2947, level: "critical", description: "Sucursal farmacéutica de cadena (ARTESANOS 1089.0) — OSM" },
+  { id: 2222, name: "Benavides — SUC NICOLAS ROMERO JAL", type: "farmacia_24h", icon: "💊", lat: 20.7025, lng: -103.3601, level: "safe", description: "Sucursal farmacéutica de cadena (MANUEL ÁVILA CAMACHO 1709.0) — OSM" },
+  { id: 2223, name: "FARMACIAS GUADALAJARA — MEDRANO", type: "farmacia_24h", icon: "💊", lat: 20.6511, lng: -103.2809, level: "caution", description: "Sucursal farmacéutica de cadena (MEDRANO 233.0) — OSM" },
+  { id: 2224, name: "Farmacias del Ahorro — DIVISION DEL NORTE", type: "farmacia_24h", icon: "💊", lat: 20.6994, lng: -103.3354, level: "caution", description: "Sucursal farmacéutica de cadena (DIVISION DEL NORTE 257.0) — OSM" },
+  { id: 2225, name: "Farmacia Guadalajara — Calzada Juan Pablo II", type: "farmacia_24h", icon: "💊", lat: 20.6913, lng: -103.3116, level: "critical", description: "Sucursal farmacéutica de cadena (Calzada Juan Pablo II, Guadalajara) — OSM" },
+  { id: 2226, name: "Farmacia Guadalajara — DE LA PATRIA", type: "farmacia_24h", icon: "💊", lat: 20.6201, lng: -103.3548, level: "caution", description: "Sucursal farmacéutica de cadena (DE LA PATRIA 585.0) — OSM" },
+  { id: 2227, name: "Farmacia Guadalajara — PEDRO GARCÍA CONDE", type: "farmacia_24h", icon: "💊", lat: 20.6247, lng: -103.3521, level: "caution", description: "Sucursal farmacéutica de cadena (PEDRO GARCÍA CONDE 386.0) — OSM" },
+  { id: 2228, name: "FARMACIAS DEL AHORRO JAL GDPN GUADALAJARA PABLO NERUDA", type: "farmacia_24h", icon: "💊", lat: 20.6974, lng: -103.3792, level: "caution", description: "Sucursal farmacéutica de cadena (PABLO NERUDA 2557.0) — OSM" },
+  { id: 2229, name: "FARMACIAS GUADALAJARA — GOBERNADOR LUIS G. CURIEL", type: "farmacia_24h", icon: "💊", lat: 20.6506, lng: -103.3532, level: "caution", description: "Sucursal farmacéutica de cadena (GOBERNADOR LUIS G. CURIEL 1849.0) — OSM" },
+  { id: 2230, name: "FARMACIAS BENAVIDES SUC ARISTA JAL — FRAY ANTONIO ALCALDE", type: "farmacia_24h", icon: "💊", lat: 20.6882, lng: -103.3479, level: "safe", description: "Sucursal farmacéutica de cadena (FRAY ANTONIO ALCALDE 760.0) — OSM" },
+  { id: 2231, name: "FARMACIAS BENAVIDES SUC PARROQUIA JAL — ESTEBAN LOERA", type: "farmacia_24h", icon: "💊", lat: 20.6728, lng: -103.3249, level: "caution", description: "Sucursal farmacéutica de cadena (ESTEBAN LOERA 189.0) — OSM" },
+  { id: 2232, name: "FARMACIAS DEL AHORRO JAL GDBU BUGAMBILIAS LOS PINOS — REVOLUCIÓN", type: "farmacia_24h", icon: "💊", lat: 20.6529, lng: -103.3138, level: "caution", description: "Sucursal farmacéutica de cadena (REVOLUCIÓN 1005.0) — OSM" },
+  { id: 2233, name: "Benavides — SUC GOBERNADOR CURIEL JAL", type: "farmacia_24h", icon: "💊", lat: 20.6181, lng: -103.3448, level: "caution", description: "Sucursal farmacéutica de cadena (ARTES PLÁSTICAS 3570.0) — OSM" },
+  { id: 2234, name: "Farmacia Guadalajara — HACIENDA SANTIAGO", type: "farmacia_24h", icon: "💊", lat: 20.6946, lng: -103.2979, level: "critical", description: "Sucursal farmacéutica de cadena (HACIENDA SANTIAGO 2254.0) — OSM" },
+  { id: 2235, name: "Farmacias Guadalajara — Calle Ludwig Van Beethoven", type: "farmacia_24h", icon: "💊", lat: 20.6705, lng: -103.4354, level: "caution", description: "Sucursal farmacéutica de cadena (Calle Ludwig Van Beethoven 5689) — OSM" },
+  { id: 2236, name: "FARMACIAS BENAVIDES SUC TERRANOVA JAL", type: "farmacia_24h", icon: "💊", lat: 20.6873, lng: -103.3871, level: "safe", description: "Sucursal farmacéutica de cadena (TERRANOVA 629.0) — OSM" },
+  { id: 2237, name: "Benavides — SUC LA NORMAL JAL", type: "farmacia_24h", icon: "💊", lat: 20.6957, lng: -103.3496, level: "safe", description: "Sucursal farmacéutica de cadena (MANUEL ÁVILA CAMACHO 1275.0 22) — OSM" },
+  { id: 2238, name: "Farmacias del Ahorro — JAL GDLG LEGALIDAD", type: "farmacia_24h", icon: "💊", lat: 20.7130, lng: -103.3217, level: "caution", description: "Sucursal farmacéutica de cadena (LEGALIDAD 21.0) — OSM" },
+  { id: 2239, name: "FARMACIAS BENAVIDES SUC PEDRO MORENO JAL", type: "farmacia_24h", icon: "💊", lat: 20.6758, lng: -103.3501, level: "caution", description: "Sucursal farmacéutica de cadena (PEDRO MORENO 518.0) — OSM" },
 
   // ════════════════════════════════════════════
-  //  ESTACIONAMIENTOS VIGILADOS  (15 puntos)
+  //  ESTACIONAMIENTOS VIGILADOS  (40 puntos)
   // ════════════════════════════════════════════
 
   { id: 1000, name: "Estacionamiento Plaza Galerías", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.6815, lng: -103.3960, level: "safe", description: "Estacionamiento con CCTV 24h y seguridad privada" },
@@ -411,4 +621,30 @@ export const POI_DATA: PointOfInterest[] = [
   { id: 1012, name: "Estacionamiento Soriana Periférico", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.6600, lng: -103.3060, level: "caution", description: "Estacionamiento comercial vigilado" },
   { id: 1013, name: "Estacionamiento Aeropuerto GDL", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.5218, lng: -103.3110, level: "safe", description: "Estacionamiento con seguridad federal" },
   { id: 1014, name: "Estacionamiento Central Camionera Nueva", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.6235, lng: -103.3450, level: "caution", description: "Estacionamiento terminal con CCTV" },
+  { id: 2240, name: "Estacionamiento UP", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.6794, lng: -103.4426, level: "caution", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2241, name: "Estacionamiento Narnia", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.7440, lng: -103.3813, level: "safe", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2242, name: "Estacionamiento Intel Sur 2 - Perro Land", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.6698, lng: -103.4629, level: "safe", description: "Estacionamiento público registrado (Av. del Bosque 1001, Zapopan) — OSM" },
+  { id: 2243, name: "Estacionamiento Público", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.6722, lng: -103.3699, level: "safe", description: "Estacionamiento público registrado (Avenida de la Paz 2073) — OSM" },
+  { id: 2244, name: "Estacionamiento Villa Panamericana", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.6899, lng: -103.4751, level: "safe", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2245, name: "Estacionamiento Intel Norte", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.6662, lng: -103.4627, level: "safe", description: "Estacionamiento público registrado (Av. Del Bosque 1001, Zapopan) — OSM" },
+  { id: 2246, name: "Estacionamiento KFC", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.6891, lng: -103.2990, level: "critical", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2247, name: "Estacionamiento SORIANA", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.7064, lng: -103.3473, level: "caution", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2248, name: "Estacionamiento Arena VFG", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.4669, lng: -103.2643, level: "caution", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2249, name: "Estacionamiento del Zoológico", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.7231, lng: -103.3091, level: "caution", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2250, name: "Estacionamiento Administrativo", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.7407, lng: -103.3778, level: "safe", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2251, name: "Estacionamiento Pensión Grupo Senda", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.6214, lng: -103.2828, level: "caution", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2252, name: "Estacionamiento Pensión Los Agaves", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.4747, lng: -103.2648, level: "caution", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2253, name: "Estacionamiento Plaza de toros Nuevo Progreso", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.7022, lng: -103.3260, level: "caution", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2254, name: "Estacionamiento Banorte", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.6265, lng: -103.4187, level: "caution", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2255, name: "Estacionamiento JAPI", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.7249, lng: -103.4315, level: "caution", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2256, name: "Estacionamiento Pensión", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.6195, lng: -103.2935, level: "caution", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2257, name: "Estacionamiento Público Soriana", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.6998, lng: -103.3369, level: "caution", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2258, name: "Estacionamiento Senderos de Monteverde", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.5177, lng: -103.4889, level: "caution", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2259, name: "Estacionamiento \"La Puerta\"", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.7238, lng: -103.2917, level: "caution", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2260, name: "Estacionamiento Plaza Vista Sur", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.4902, lng: -103.4841, level: "caution", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2261, name: "Estacionamiento Plaza Atemajac", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.7143, lng: -103.3557, level: "caution", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2262, name: "Estacionamiento abierto Malecón", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.4324, lng: -103.3131, level: "caution", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2263, name: "Estacionamiento Pensión Doña Luz", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.5435, lng: -103.2641, level: "critical", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+  { id: 2264, name: "Estacionamiento de Office Depot Américas", type: "estacionamiento_vigilado", icon: "🅿️", lat: 20.6889, lng: -103.3738, level: "caution", description: "Estacionamiento público registrado — Fuente: OpenStreetMap" },
+
 ];

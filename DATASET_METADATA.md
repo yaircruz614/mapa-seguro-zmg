@@ -1,7 +1,7 @@
 # DATASET_METADATA.md — Mapa Seguro ZMG
 
 > Documento de proveniencia, metodología y clasificación del dataset geoespacial ampliado.  
-> Fecha de creación: junio 2025 · Última actualización documental: 25 de noviembre de 2026 · Versión: 2.4
+> Fecha de creación: junio 2025 · Última actualización documental: 7 de diciembre de 2026 · Versión: 2.5
 
 > Importante: este documento describe un dataset de prototipo. Las fuentes institucionales listadas como referencia deben validarse y registrarse con URL, fecha de consulta y evidencia antes de usarse como actualización automática.
 
@@ -11,7 +11,7 @@
 
 | Categoría | Cantidad | Archivo |
 |-----------|----------|---------|
-| Puntos de Interés (POI) | **314** | `src/data/poi.ts` |
+| Puntos de Interés (POI) | **578** (314 base + 264 verificados OSM) | `src/data/poi.ts` |
 | Zonas de Seguridad | **56** | `src/data/zones.geojson.ts` |
 | Tipos de POI | **11** | `src/types/index.ts` |
 | Municipios cubiertos | **9** | Toda la ZMG |
@@ -34,17 +34,17 @@
 
 | Tipo | Icono | Cantidad | Descripción |
 |------|-------|----------|-------------|
-| `hospital` | 🏥 | 45 | Hospitales, clínicas IMSS/ISSSTE, Centros de Salud SSA, Cruz Roja |
-| `comisaria` | 🚔 | 50 | Comisarías municipales, subcomisarías, Policía Estatal, Guardia Nacional |
-| `justicia_mujer` | ⚖️ | 16 | Centros de Justicia para Mujeres, Módulos de Atención, Institutos municipales |
-| `punto_purpura` | 🟣 | 32 | Módulos en estaciones de Tren Ligero L1/L2/L3, Macrobús, Peribús, paraderos |
-| `modulo_uni` | 🎓 | 28 | Módulos de seguridad en campus UDG, ITESO, TEC, UAG, UNIVA, UP, CETI |
-| `totem_c5` | 🆘 | 42 | Postes con botón de pánico y cámara del sistema C5 Jalisco |
-| `sendero_seguro` | 🛤️ | 36 | Corredores peatonales iluminados, ciclovías, andadores, parques seguros |
-| `refugio` | 🏠 | 12 | Refugios DIF, albergues, casas de medio camino, centros de asistencia |
-| `cajero_seguro` | 🏧 | 18 | Cajeros ATM en plazas comerciales con CCTV y seguridad privada |
-| `farmacia_24h` | 💊 | 20 | Farmacias con servicio nocturno/24h (Guadalajara, Benavides, Del Ahorro) |
-| `estacionamiento_vigilado` | 🅿️ | 15 | Estacionamientos con CCTV, acceso controlado y seguridad privada |
+| `hospital` | 🏥 | 85 | Hospitales, clínicas IMSS/ISSSTE, Centros de Salud SSA, Cruz Verde y Cruz Roja |
+| `comisaria` | 🚔 | 64 | Comisarías municipales, subcomisarías, Policía Estatal, Guardia Nacional y módulos |
+| `justicia_mujer` | ⚖️ | 18 | Centros de Justicia para Mujeres, Módulos de Atención, Institutos municipales |
+| `punto_purpura` | 🟣 | 72 | Módulos y estaciones de Tren Ligero L1/L2/L3, Macrobús, Mi Macro Periférico y paraderos |
+| `modulo_uni` | 🎓 | 53 | Campus y módulos universitarios (UDG, ITESO, TEC, UAG, UNIVA, UP, CETI, Normal, etc.) |
+| `totem_c5` | 🆘 | 42 | Postes con botón de pánico y cámara del sistema C5 Jalisco (catálogo base; OSM no mapea aún la red completa C5) |
+| `sendero_seguro` | 🛤️ | 71 | Corredores peatonales iluminados, ciclovías, andadores, jardines y parques públicos ZMG |
+| `refugio` | 🏠 | 15 | Refugios DIF, albergues, casas de asistencia y centros comunitarios |
+| `cajero_seguro` | 🏧 | 53 | Cajeros ATM en plazas comerciales vigiladas y sucursales bancarias establecidas |
+| `farmacia_24h` | 💊 | 65 | Farmacias con servicio 24h verificadas en OSM y sucursales de cadena con atención nocturna |
+| `estacionamiento_vigilado` | 🅿️ | 40 | Estacionamientos públicos controlados, subterráneos/multinivel y en plazas comerciales |
 
 ---
 

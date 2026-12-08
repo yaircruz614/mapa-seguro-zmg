@@ -71,7 +71,7 @@ El panel administrativo valida permisos en servidor. Las Server Actions usan `re
 
 | Dataset | Cantidad actual | Archivo |
 |---|---:|---|
-| POI en 11 categorías | 314 | `src/data/poi.ts` |
+| POI en 11 categorías | 578 (314 base + 264 OpenStreetMap) | `src/data/poi.ts` (`npm run enrich:pois`) |
 | Zonas | 56 (14 `safe`, 34 `caution`, 8 `critical`) | `src/data/zones.geojson.ts` |
 | Puntuaciones `R` | Valores estáticos de prototipo | `src/data/zone-risk-scores.ts` |
 
