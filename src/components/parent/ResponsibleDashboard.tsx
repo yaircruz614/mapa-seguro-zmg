@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Bell,
   Check,
+  ExternalLink,
   HeartHandshake,
   HeartPulse,
   KeyRound,
@@ -29,6 +30,20 @@ import { POI_DATA } from "@/data/poi";
 import { UserRole } from "@/types";
 import ProfileEditControls from "@/components/profile/ProfileEditControls";
 import { getProfileSaveConfirmationError, isProfileSaveConfirmed } from "@/lib/profile-edit";
+import {
+  getGuardianDestinationStatusLabel,
+  isGuardianDestinationExpired,
+  type GuardianDestinationStatus,
+} from "@/lib/guardian-destinations";
+import {
+  countPendingSafetyAlerts,
+  getSafetyAlertStatusLabel,
+  getSafetyAlertTypeLabel,
+  loadSafetyAlertsForSession,
+  updateSafetyAlertStatusForSession,
+  type SafetyAlertRecord,
+  type SafetyAlertSupabaseClient,
+} from "@/lib/safety-alerts";
 import {
   confirmDependentProfileAction,
   createDependentAction,
@@ -90,9 +105,10 @@ type GuardianDestination = {
   id: string;
   dependentId: string;
   destinationName: string;
-  status: string;
+  status: GuardianDestinationStatus;
   message: string | null;
   sentAt: string;
+  expiresAt?: string | null;
 };
 
 const emptyProfile: ProfileForm = {
@@ -127,6 +143,9 @@ export default function ResponsibleDashboard() {
   const [dependents, setDependents] = useState<DependentRecord[]>([]);
   const [locations, setLocations] = useState<LocationShare[]>([]);
   const [destinations, setDestinations] = useState<GuardianDestination[]>([]);
+  const [safetyAlerts, setSafetyAlerts] = useState<SafetyAlertRecord[]>([]);
+  const [updatingAlertId, setUpdatingAlertId] = useState<string | null>(null);
+  const [alertsMigrationMissing, setAlertsMigrationMissing] = useState(false);
   const [selectedDependentId, setSelectedDependentId] = useState("");
   const [selectedPoiId, setSelectedPoiId] = useState("");
   const [destinationMessage, setDestinationMessage] = useState("");
@@ -174,6 +193,16 @@ export default function ResponsibleDashboard() {
     [dependents]
   );
 
+  const pendingAlertsCount = useMemo(
+    () => countPendingSafetyAlerts(safetyAlerts),
+    [safetyAlerts]
+  );
+
+  const activeSosAlertsCount = useMemo(
+    () => safetyAlerts.filter((alert) => alert.status === "ACTIVE").length,
+    [safetyAlerts]
+  );
+
   const editingDependent = useMemo(
     () => (editingDependentId ? dependents.find((item) => item.dependentId === editingDependentId) ?? null : null),
     [dependents, editingDependentId]
@@ -207,6 +236,7 @@ export default function ResponsibleDashboard() {
         dependentsResult,
         { data: locationRows, error: locationsError },
         { data: destinationRows, error: destinationsError },
+        safetyAlertsResult,
       ] = await Promise.all([
         supabase
           .from("parent_profiles")
@@ -227,10 +257,11 @@ export default function ResponsibleDashboard() {
           .eq("responsible_id", userId),
         supabase
           .from("guardian_destinations")
-          .select("id, dependent_id, destination_name, status, message, sent_at")
+          .select("id, dependent_id, destination_name, status, message, sent_at, expires_at")
           .eq("responsible_id", userId)
           .order("sent_at", { ascending: false })
           .limit(10),
+        loadSafetyAlertsForSession(supabase as unknown as SafetyAlertSupabaseClient, { limit: 15 }),
       ]);
 
       const loadError =
@@ -301,11 +332,21 @@ export default function ResponsibleDashboard() {
           id: row.id,
           dependentId: row.dependent_id,
           destinationName: row.destination_name,
-          status: row.status,
+          status: (row.status ?? "PENDING") as GuardianDestinationStatus,
           message: row.message,
           sentAt: row.sent_at,
+          expiresAt: row.expires_at,
         })) as GuardianDestination[]
       );
+      if (safetyAlertsResult.error) {
+        if (/safety_alerts|42P01|schema cache/i.test(safetyAlertsResult.error)) {
+          setAlertsMigrationMissing(true);
+        }
+        setSafetyAlerts([]);
+      } else {
+        setAlertsMigrationMissing(false);
+        setSafetyAlerts(safetyAlertsResult.data ?? []);
+      }
       setIsLoading(false);
     }
 
@@ -315,24 +356,80 @@ export default function ResponsibleDashboard() {
   useEffect(() => {
     if (!user?.id || !isAuthorizedRole) return;
     const supabase = createClient();
+    const refreshDashboard = () => {
+      setRefreshKey((current) => current + 1);
+    };
     const channel = supabase
-      .channel(`responsible-location-${user.id}`)
+      .channel(`responsible-live-${user.id}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "location_shares", filter: `responsible_id=eq.${user.id}` },
-        () => {
-          setRefreshKey((current) => current + 1);
-        }
+        refreshDashboard
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "guardian_destinations", filter: `responsible_id=eq.${user.id}` },
+        refreshDashboard
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "guardian_relationships", filter: `responsible_id=eq.${user.id}` },
+        refreshDashboard
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "safety_alerts" },
+        refreshDashboard
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "student_profiles" },
+        refreshDashboard
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "assisted_profiles" },
+        refreshDashboard
       )
       .subscribe((status) => {
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          setError("La actualización automática de ubicaciones se desconectó. Puedes recargar para consultar el estado más reciente.");
+          setError("La sincronización en tiempo real se desconectó temporalmente. Puedes recargar para consultar el estado más reciente.");
         }
       });
     return () => {
       void supabase.removeChannel(channel);
     };
   }, [user, isAuthorizedRole]);
+
+  async function handleSafetyAlertTransition(
+    alertId: string,
+    nextStatus: "ACKNOWLEDGED" | "RESOLVED"
+  ) {
+    if (updatingAlertId || !isAuthorizedRole) return;
+    setUpdatingAlertId(alertId);
+    setError(null);
+    setMessage(null);
+
+    const supabase = createClient() as unknown as SafetyAlertSupabaseClient;
+    const result = await updateSafetyAlertStatusForSession(
+      supabase,
+      alertId,
+      nextStatus
+    );
+    setUpdatingAlertId(null);
+
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+
+    setRefreshKey((current) => current + 1);
+    setMessage(
+      nextStatus === "ACKNOWLEDGED"
+        ? "La alerta quedó marcada como en atención. La persona dependiente ya puede verlo en su pantalla."
+        : "La alerta quedó marcada como atendida y resuelta."
+    );
+  }
 
   function openNewDependentForm(category: DependentCategory = "STUDENT") {
     const defaultRelationship =
@@ -960,8 +1057,41 @@ export default function ResponsibleDashboard() {
               detail={responsibleRoleLabel}
               icon={<ShieldCheck size={18} />}
             />
-            <SummaryCard label="Alertas pendientes" value="0" detail="No hay alertas nuevas" icon={<AlertTriangle size={18} />} />
+            <SummaryCard
+              label="Alertas pendientes"
+              value={String(pendingAlertsCount)}
+              detail={
+                activeSosAlertsCount > 0
+                  ? `${activeSosAlertsCount} requieren atención inmediata`
+                  : pendingAlertsCount > 0
+                    ? "En atención activa"
+                    : "No hay alertas nuevas"
+              }
+              icon={<AlertTriangle size={18} />}
+            />
           </div>
+          {activeSosAlertsCount > 0 && (
+            <div className="mt-4 flex flex-col gap-3 rounded-xl border border-accent-red/40 bg-accent-red/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="mt-0.5 shrink-0 text-accent-red" size={18} />
+                <div>
+                  <p className="text-sm font-semibold text-white">
+                    Tienes {activeSosAlertsCount} {activeSosAlertsCount === 1 ? "alerta SOS activa" : "alertas SOS activas"}
+                  </p>
+                  <p className="mt-1 text-xs text-gray-300">
+                    Una persona bajo tu cuidado solicitó apoyo urgente. Revisa su mensaje o ubicación adjunta y confírmale que estás atendiendo la alerta.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => goToSection("alerts")}
+                className="w-fit shrink-0 rounded-lg bg-accent-red px-3.5 py-2 text-xs font-semibold text-[#FFFFFF] transition hover:opacity-95"
+              >
+                Atender alertas ahora
+              </button>
+            </div>
+          )}
           {!dependents.length && !isDependentFormOpen && (
             <div className="mt-4 flex flex-col gap-3 rounded-xl border border-accent-green/30 bg-accent-green/10 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -1848,12 +1978,18 @@ export default function ResponsibleDashboard() {
               <div className="mt-5 border-t border-brand-border pt-4">
                 <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Instrucciones recientes</p>
                 <div className="mt-3 space-y-2">
-                  {destinations.slice(0, 3).map((destination) => {
+                  {destinations.slice(0, 4).map((destination) => {
                     const targetDependent = dependents.find((item) => item.dependentId === destination.dependentId);
+                    const isExpired = destination.expiresAt
+                      ? isGuardianDestinationExpired(destination.expiresAt)
+                      : false;
                     return (
                       <p key={destination.id} className="text-xs text-gray-400">
                         {targetDependent ? `${targetDependent.displayName}: ` : ""}
-                        {destination.destinationName} · {destination.status}
+                        {destination.destinationName} ·{" "}
+                        <span className="font-medium text-white">
+                          {getGuardianDestinationStatusLabel(destination.status, isExpired)}
+                        </span>
                       </p>
                     );
                   })}
@@ -1866,12 +2002,145 @@ export default function ResponsibleDashboard() {
         <div className="mt-5 grid gap-5 lg:grid-cols-2">
           <section id="alerts" className="scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8">
             <PanelHeading icon={<AlertTriangle size={20} />} title="Alertas" />
-            <div className="mt-5 rounded-xl border border-dashed border-brand-border bg-brand-dark/40 p-5">
-              <p className="text-sm font-medium text-white">No tienes alertas nuevas</p>
-              <p className="mt-1 text-xs leading-5 text-gray-500">
-                Aquí aparecerán alertas de seguridad, solicitudes de ayuda y cambios importantes en tus permisos.
-              </p>
-            </div>
+            {alertsMigrationMissing ? (
+              <div className="mt-5 rounded-xl border border-accent-yellow/30 bg-accent-yellow/10 p-4 text-xs leading-5 text-gray-300">
+                Para activar la bandeja de alertas SOS en tiempo real, ejecuta la migración{" "}
+                <code className="font-mono text-white">202612070001_safety_alerts_and_realtime.sql</code>{" "}
+                en el SQL Editor de Supabase.
+              </div>
+            ) : safetyAlerts.length === 0 ? (
+              <div className="mt-5 rounded-xl border border-dashed border-brand-border bg-brand-dark/40 p-5">
+                <p className="text-sm font-medium text-white">No tienes alertas nuevas</p>
+                <p className="mt-1 text-xs leading-5 text-gray-500">
+                  Aquí aparecerán en tiempo real las alertas SOS y solicitudes de apoyo enviadas por las personas vinculadas a tu cuenta.
+                </p>
+              </div>
+            ) : (
+              <ul className="mt-5 space-y-3">
+                {safetyAlerts.map((alert) => {
+                  const targetDependent = dependents.find(
+                    (item) => item.dependentId === alert.dependentId
+                  );
+                  const dependentLabel =
+                    targetDependent?.displayName ?? "Persona vinculada";
+                  const categoryLabel = targetDependent
+                    ? getDependentCategoryLabel(targetDependent.category)
+                    : null;
+                  const mapsUrl =
+                    alert.latitude !== null && alert.longitude !== null
+                      ? `https://www.google.com/maps/search/?api=1&query=${alert.latitude},${alert.longitude}`
+                      : null;
+
+                  return (
+                    <li
+                      key={alert.id}
+                      className={`rounded-xl border p-4 ${
+                        alert.status === "ACTIVE"
+                          ? "border-accent-red/50 bg-accent-red/10"
+                          : alert.status === "ACKNOWLEDGED"
+                            ? "border-accent-yellow/40 bg-accent-yellow/10"
+                            : "border-brand-border bg-brand-dark/40"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-semibold text-white">
+                            {dependentLabel}
+                            {categoryLabel ? (
+                              <span className="ml-2 text-xs font-normal text-gray-400">
+                                ({categoryLabel})
+                              </span>
+                            ) : null}
+                          </p>
+                          <p className="mt-0.5 text-xs font-medium text-gray-300">
+                            {getSafetyAlertTypeLabel(alert.alertType)} ·{" "}
+                            <span
+                              className={
+                                alert.status === "ACTIVE"
+                                  ? "text-accent-red"
+                                  : alert.status === "ACKNOWLEDGED"
+                                    ? "text-accent-yellow"
+                                    : "text-accent-green"
+                              }
+                            >
+                              {getSafetyAlertStatusLabel(alert.status)}
+                            </span>
+                          </p>
+                        </div>
+                        <span className="text-[11px] text-gray-400">
+                          {new Date(alert.createdAt).toLocaleString("es-MX")}
+                        </span>
+                      </div>
+
+                      {alert.message && (
+                        <p className="mt-2.5 rounded-lg border border-brand-border bg-brand-panel/70 px-3 py-2 text-sm text-white">
+                          {alert.message}
+                        </p>
+                      )}
+
+                      {mapsUrl && (
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-400">
+                          <span>
+                            Ubicación adjunta: {alert.latitude?.toFixed(5)},{" "}
+                            {alert.longitude?.toFixed(5)}
+                            {alert.accuracy !== null
+                              ? ` (±${Math.round(alert.accuracy)} m)`
+                              : ""}
+                          </span>
+                          <a
+                            href={mapsUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 font-semibold text-accent-blue hover:underline"
+                          >
+                            <ExternalLink size={13} />
+                            Ver punto en mapa
+                          </a>
+                        </div>
+                      )}
+
+                      {alert.status !== "RESOLVED" && (
+                        <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-brand-border/70 pt-3">
+                          {alert.status === "ACTIVE" && (
+                            <button
+                              type="button"
+                              disabled={updatingAlertId !== null}
+                              onClick={() =>
+                                void handleSafetyAlertTransition(
+                                  alert.id,
+                                  "ACKNOWLEDGED"
+                                )
+                              }
+                              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-accent-blue px-3.5 py-2 text-xs font-semibold text-[#FFFFFF] transition hover:opacity-95 disabled:opacity-50"
+                            >
+                              {updatingAlertId === alert.id
+                                ? "Actualizando..."
+                                : "Marcar en atención"}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={updatingAlertId !== null}
+                            onClick={() =>
+                              void handleSafetyAlertTransition(
+                                alert.id,
+                                "RESOLVED"
+                              )
+                            }
+                            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-accent-green px-3.5 py-2 text-xs font-semibold text-brand-dark transition hover:opacity-95 disabled:opacity-50"
+                          >
+                            <Check size={14} />
+                            {updatingAlertId === alert.id
+                              ? "Actualizando..."
+                              : "Marcar atendida"}
+                          </button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </section>
           <section id="privacy" className="scroll-mt-20 rounded-2xl border border-brand-border bg-brand-panel p-6 sm:p-8">
             <PanelHeading icon={<LockKeyhole size={20} />} title="Privacidad y permisos" />

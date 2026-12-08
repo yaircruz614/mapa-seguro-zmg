@@ -28,6 +28,15 @@ import {
   getGuardianDestinationTransition,
   isGuardianDestinationExpired,
 } from "../src/lib/guardian-destinations.ts";
+import {
+  countPendingSafetyAlerts,
+  getSafetyAlertStatusLabel,
+  getSafetyAlertTypeLabel,
+  loadSafetyAlertsForSession,
+  triggerSafetyAlertForSession,
+  updateSafetyAlertStatusForSession,
+  validateSafetyAlertInput,
+} from "../src/lib/safety-alerts.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXED_TODAY = new Date(2026, 10, 26); // 2026-11-26
@@ -48,6 +57,7 @@ function createMockSupabaseEnvironment() {
     studentProfiles: new Map(), // public.student_profiles
     assistedProfiles: new Map(), // public.assisted_profiles
     locationShares: new Map(), // public.location_shares
+    safetyAlerts: new Map(), // public.safety_alerts
     failNextProfileWrite: false,
     nowMs: Date.UTC(2026, 10, 30, 15, 0, 0),
   };
@@ -185,6 +195,15 @@ function createMockSupabaseEnvironment() {
       );
     }
 
+    if (table === "safety_alerts") {
+      return Array.from(db.safetyAlerts.values()).filter(
+        (row) =>
+          row.dependent_id === sessionUserId ||
+          (isResponsibleUser(sessionUserId) &&
+            hasActiveRelationship(sessionUserId, row.dependent_id))
+      );
+    }
+
     return [];
   }
 
@@ -233,6 +252,10 @@ function createMockSupabaseEnvironment() {
               order(column, options = {}) {
                 orderBy = { column, ascending: options.ascending !== false };
                 return builder;
+              },
+              async limit(maxCount) {
+                const res = await execute();
+                return { data: res.data.slice(0, maxCount), error: null };
               },
               async maybeSingle() {
                 const res = await execute();
@@ -301,6 +324,12 @@ function createMockSupabaseEnvironment() {
         }
         if (fn === "confirm_dependent_profile") {
           return runConfirmDependentRpc(sessionUserId, args);
+        }
+        if (fn === "trigger_safety_alert") {
+          return runTriggerSafetyAlertRpc(sessionUserId, args);
+        }
+        if (fn === "update_safety_alert_status") {
+          return runUpdateSafetyAlertStatusRpc(sessionUserId, args);
         }
         return { data: null, error: { code: "PGRST202", message: `Unknown RPC ${fn}` } };
       },
@@ -732,6 +761,184 @@ function createMockSupabaseEnvironment() {
 
   function advanceMinutes(minutes) {
     db.nowMs += minutes * 60 * 1000;
+  }
+
+  function runTriggerSafetyAlertRpc(sessionUserId, args = {}) {
+    if (!sessionUserId || !db.authUsers.has(sessionUserId)) {
+      return { data: null, error: { code: "42501", message: "Debes iniciar sesión para enviar una alerta de ayuda." } };
+    }
+    const userRow = db.users.get(sessionUserId);
+    if (
+      !userRow ||
+      userRow.is_suspended === true ||
+      !userRow.auth_user_id ||
+      (userRow.role !== "STUDENT" && userRow.role !== "ASSISTED")
+    ) {
+      return { data: null, error: { code: "42501", message: "Solo una cuenta activa de menor o persona asistida puede emitir alertas SOS." } };
+    }
+
+    let hasActiveGuardian = false;
+    for (const rel of db.guardianRelationships.values()) {
+      if (rel.dependent_id === sessionUserId && rel.status === "ACTIVE") {
+        hasActiveGuardian = true;
+        break;
+      }
+    }
+    if (!hasActiveGuardian) {
+      return {
+        data: null,
+        error: {
+          code: "22023",
+          message: "Necesitas tener una persona responsable vinculada activamente para enviar una alerta SOS.",
+        },
+      };
+    }
+
+    const alertType = String(args.p_alert_type ?? "SOS").trim().toUpperCase();
+    if (alertType !== "SOS" && alertType !== "HELP_REQUEST") {
+      return { data: null, error: { code: "22023", message: "El tipo de alerta solicitado no es válido." } };
+    }
+
+    const rawMsg = typeof args.p_message === "string" ? args.p_message.trim() : "";
+    const cleanMessage = rawMsg.length > 0 ? rawMsg : null;
+    if (cleanMessage && cleanMessage.length > 300) {
+      return { data: null, error: { code: "22023", message: "El mensaje opcional de la alerta no puede exceder 300 caracteres." } };
+    }
+
+    const lat = args.p_latitude ?? null;
+    const lng = args.p_longitude ?? null;
+    if ((lat === null) !== (lng === null)) {
+      return { data: null, error: { code: "22023", message: "Las coordenadas de ubicación adjuntas están incompletas." } };
+    }
+    if (lat !== null && (lat < -90 || lat > 90 || lng < -180 || lng > 180)) {
+      return { data: null, error: { code: "22023", message: "Las coordenadas de ubicación adjuntas están fuera de rango." } };
+    }
+
+    const acc = lat === null ? null : args.p_accuracy ?? null;
+    const now = nowIso();
+
+    // Deduplicación de 30 segundos
+    for (const existing of db.safetyAlerts.values()) {
+      if (
+        existing.dependent_id === sessionUserId &&
+        existing.status === "ACTIVE" &&
+        db.nowMs - Date.parse(existing.created_at) <= 30_000
+      ) {
+        existing.message = cleanMessage ?? existing.message;
+        existing.latitude = lat ?? existing.latitude;
+        existing.longitude = lng ?? existing.longitude;
+        existing.accuracy = acc ?? existing.accuracy;
+        existing.updated_at = now;
+        return {
+          data: {
+            alert_id: existing.id,
+            dependent_id: sessionUserId,
+            alert_type: alertType,
+            status: "ACTIVE",
+            created_at: existing.created_at,
+            deduplicated: true,
+          },
+          error: null,
+        };
+      }
+    }
+
+    const id = crypto.randomUUID();
+    db.safetyAlerts.set(id, {
+      id,
+      dependent_id: sessionUserId,
+      alert_type: alertType,
+      status: "ACTIVE",
+      message: cleanMessage,
+      latitude: lat,
+      longitude: lng,
+      accuracy: acc,
+      acknowledged_by: null,
+      acknowledged_at: null,
+      resolved_by: null,
+      resolved_at: null,
+      created_at: now,
+      updated_at: now,
+    });
+
+    return {
+      data: {
+        alert_id: id,
+        dependent_id: sessionUserId,
+        alert_type: alertType,
+        status: "ACTIVE",
+        created_at: now,
+        deduplicated: false,
+      },
+      error: null,
+    };
+  }
+
+  function runUpdateSafetyAlertStatusRpc(sessionUserId, args = {}) {
+    if (!sessionUserId || !db.authUsers.has(sessionUserId)) {
+      return { data: null, error: { code: "42501", message: "Debes iniciar sesión para actualizar una alerta." } };
+    }
+    const userRow = db.users.get(sessionUserId);
+    if (!userRow || userRow.is_suspended === true) {
+      return { data: null, error: { code: "42501", message: "Tu cuenta no tiene permisos activos para actualizar alertas." } };
+    }
+
+    const alertId = args.p_alert_id;
+    const nextStatus = String(args.p_next_status ?? "").trim().toUpperCase();
+    if (!alertId || (nextStatus !== "ACKNOWLEDGED" && nextStatus !== "RESOLVED")) {
+      return { data: null, error: { code: "22023", message: "El estado de alerta solicitado no es válido." } };
+    }
+
+    const alertRow = db.safetyAlerts.get(alertId);
+    if (!alertRow) {
+      return { data: null, error: { code: "42501", message: "No tienes autorización para actualizar esta alerta." } };
+    }
+
+    const isOwnerDependent = alertRow.dependent_id === sessionUserId;
+    const isLinkedResponsible =
+      isResponsibleUser(sessionUserId) &&
+      hasActiveRelationship(sessionUserId, alertRow.dependent_id);
+
+    if (!isOwnerDependent && !isLinkedResponsible) {
+      return { data: null, error: { code: "42501", message: "No tienes autorización para actualizar esta alerta." } };
+    }
+    if (isOwnerDependent && !isLinkedResponsible && nextStatus !== "RESOLVED") {
+      return { data: null, error: { code: "42501", message: "Solo tu persona responsable puede marcar la alerta como en atención." } };
+    }
+    if (alertRow.status === "RESOLVED") {
+      return { data: null, error: { code: "22023", message: "Esta alerta ya fue marcada como resuelta." } };
+    }
+
+    const now = nowIso();
+    if (nextStatus === "ACKNOWLEDGED") {
+      alertRow.status = "ACKNOWLEDGED";
+      alertRow.acknowledged_by = alertRow.acknowledged_by ?? sessionUserId;
+      alertRow.acknowledged_at = alertRow.acknowledged_at ?? now;
+      alertRow.updated_at = now;
+    } else {
+      alertRow.status = "RESOLVED";
+      if (!alertRow.acknowledged_by && isLinkedResponsible) {
+        alertRow.acknowledged_by = sessionUserId;
+        alertRow.acknowledged_at = now;
+      }
+      alertRow.resolved_by = sessionUserId;
+      alertRow.resolved_at = now;
+      alertRow.updated_at = now;
+    }
+
+    return {
+      data: {
+        alert_id: alertRow.id,
+        dependent_id: alertRow.dependent_id,
+        status: alertRow.status,
+        acknowledged_by: alertRow.acknowledged_by,
+        acknowledged_at: alertRow.acknowledged_at,
+        resolved_by: alertRow.resolved_by,
+        resolved_at: alertRow.resolved_at,
+        updated_at: now,
+      },
+      error: null,
+    };
   }
 
   return { db, seedAuthAccount, createSessionClient, advanceMinutes };
@@ -1539,4 +1746,229 @@ test("17. Los destinos del responsable avanzan de pendiente a llegada, y la UI i
   assert.match(infoBadgeCode, /text-xs text-gray-400/);
   assert.match(statsGridCode, /text-\[11px\] text-gray-600/);
   assert.doesNotMatch(infoBadgeCode, /#a0a4b0|#6b7280/);
+});
+
+test("18. Flujo completo SOS: emisión por STUDENT y ASSISTED (con y sin coordenadas), deduplicación, atención del responsable y location_shares intacto", async () => {
+  const env = createMockSupabaseEnvironment();
+  env.seedAuthAccount("parent-sos", "PARENT");
+  env.seedAuthAccount("student-sos", "STUDENT");
+  env.seedAuthAccount("assisted-sos", "ASSISTED");
+
+  const parentClient = env.createSessionClient("parent-sos");
+  const studentClient = env.createSessionClient("student-sos");
+  const assistedClient = env.createSessionClient("assisted-sos");
+
+  // Antes de vincular, el menor no puede emitir alerta SOS huérfana
+  const unlinkedAttempt = await triggerSafetyAlertForSession(studentClient, {
+    alertType: "SOS",
+    message: "Necesito ayuda",
+  });
+  assert.equal(unlinkedAttempt.data, null);
+  assert.match(unlinkedAttempt.error ?? "", /responsable vinculada/i);
+
+  // Vincular tanto al estudiante como a la persona asistida con parent-sos
+  const studentCode = await generateDependentLinkCodeForSession(studentClient);
+  await redeemDependentLinkCodeForSession(parentClient, studentCode.data.code, "Madre");
+
+  const assistedCode = await generateDependentLinkCodeForSession(assistedClient);
+  await redeemDependentLinkCodeForSession(parentClient, assistedCode.data.code, "Hija cuidadora");
+
+  // Un responsable no puede disparar alertas SOS (solo cuentas STUDENT / ASSISTED)
+  const parentTriggerAttempt = await triggerSafetyAlertForSession(parentClient, { alertType: "SOS" });
+  assert.equal(parentTriggerAttempt.data, null);
+  assert.match(parentTriggerAttempt.error ?? "", /menor o persona asistida/i);
+
+  // El estudiante envía alerta SOS con coordenadas puntuales opcionales
+  const studentSos = await triggerSafetyAlertForSession(studentClient, {
+    alertType: "SOS",
+    message: "Estoy afuera de la farmacia Guadalajara",
+    latitude: 20.6736,
+    longitude: -103.344,
+    accuracy: 18,
+  });
+  assert.equal(studentSos.error, null);
+  assert.equal(studentSos.data?.status, "ACTIVE");
+  assert.equal(studentSos.data?.deduplicated, false);
+
+  // Deduplicación anti-spam si pulsa dos veces en menos de 30 segundos
+  const duplicateSos = await triggerSafetyAlertForSession(studentClient, {
+    alertType: "SOS",
+    message: "Estoy afuera de la farmacia Guadalajara",
+  });
+  assert.equal(duplicateSos.error, null);
+  assert.equal(duplicateSos.data?.alertId, studentSos.data?.alertId);
+  assert.equal(duplicateSos.data?.deduplicated, true);
+
+  // La persona asistida envía solicitud de apoyo sin coordenadas GPS
+  env.advanceMinutes(1);
+  const assistedHelp = await triggerSafetyAlertForSession(assistedClient, {
+    alertType: "HELP_REQUEST",
+    message: "Me desorienté, ¿puedes llamarme?",
+  });
+  assert.equal(assistedHelp.error, null);
+  assert.equal(assistedHelp.data?.alertType, "HELP_REQUEST");
+
+  // Ninguna alerta creó ni activó registros en location_shares
+  assert.equal(env.db.locationShares.size, 0);
+
+  // El responsable consulta su bandeja y ve ambas alertas pendientes ordenadas
+  const parentInbox = await loadSafetyAlertsForSession(parentClient);
+  assert.equal(parentInbox.error, null);
+  assert.equal(parentInbox.data?.length, 2);
+  assert.equal(countPendingSafetyAlerts(parentInbox.data), 2);
+  assert.equal(getSafetyAlertTypeLabel("SOS"), "Alerta SOS urgente");
+  assert.equal(getSafetyAlertTypeLabel("HELP_REQUEST"), "Solicitud de apoyo");
+
+  // Un dependiente NO puede marcar su propia alerta como ACKNOWLEDGED
+  const illegalStudentAck = await updateSafetyAlertStatusForSession(
+    studentClient,
+    studentSos.data.alertId,
+    "ACKNOWLEDGED"
+  );
+  assert.equal(illegalStudentAck.data, null);
+  assert.match(illegalStudentAck.error ?? "", /responsable/i);
+
+  // El responsable marca la alerta SOS del menor como ACKNOWLEDGED ("En atención")
+  const ackRes = await updateSafetyAlertStatusForSession(
+    parentClient,
+    studentSos.data.alertId,
+    "ACKNOWLEDGED"
+  );
+  assert.equal(ackRes.error, null);
+  assert.equal(ackRes.data?.status, "ACKNOWLEDGED");
+
+  const studentViewAfterAck = await loadSafetyAlertsForSession(studentClient, {
+    dependentId: "student-sos",
+  });
+  assert.equal(studentViewAfterAck.data?.[0].status, "ACKNOWLEDGED");
+  assert.equal(
+    getSafetyAlertStatusLabel(studentViewAfterAck.data?.[0].status),
+    "En atención por responsable"
+  );
+
+  // El responsable resuelve la alerta SOS del menor
+  const resolveByParent = await updateSafetyAlertStatusForSession(
+    parentClient,
+    studentSos.data.alertId,
+    "RESOLVED"
+  );
+  assert.equal(resolveByParent.error, null);
+  assert.equal(resolveByParent.data?.status, "RESOLVED");
+
+  // La persona asistida cierra su propia alerta cuando ya está bien
+  const resolveByAssisted = await updateSafetyAlertStatusForSession(
+    assistedClient,
+    assistedHelp.data.alertId,
+    "RESOLVED"
+  );
+  assert.equal(resolveByAssisted.error, null);
+  assert.equal(resolveByAssisted.data?.status, "RESOLVED");
+
+  const finalInbox = await loadSafetyAlertsForSession(parentClient);
+  assert.equal(countPendingSafetyAlerts(finalInbox.data), 0);
+});
+
+test("19. Aislamiento RLS en safety_alerts y validación de entrada: otro responsable no puede leer ni atender alertas ajenas", async () => {
+  assert.equal(validateSafetyAlertInput({ latitude: 20.6, longitude: null }).valid, false);
+  assert.equal(validateSafetyAlertInput({ latitude: 120, longitude: -103.3 }).valid, false);
+  assert.equal(validateSafetyAlertInput({ message: "a".repeat(301) }).valid, false);
+
+  const env = createMockSupabaseEnvironment();
+  env.seedAuthAccount("parent-owner-sos", "PARENT");
+  env.seedAuthAccount("tutor-other-sos", "TUTOR");
+  env.seedAuthAccount("student-protected-sos", "STUDENT");
+
+  const ownerClient = env.createSessionClient("parent-owner-sos");
+  const intruderClient = env.createSessionClient("tutor-other-sos");
+  const studentClient = env.createSessionClient("student-protected-sos");
+
+  const link = await generateDependentLinkCodeForSession(studentClient);
+  await redeemDependentLinkCodeForSession(ownerClient, link.data.code, "Padre");
+
+  const createdAlert = await triggerSafetyAlertForSession(studentClient, {
+    alertType: "SOS",
+    message: "Alerta privada",
+    latitude: 20.67,
+    longitude: -103.35,
+  });
+  assert.equal(createdAlert.error, null);
+
+  // El tutor intruso no ve ninguna alerta ni siquiera filtrando por dependentId
+  const intruderRead = await loadSafetyAlertsForSession(intruderClient, {
+    dependentId: "student-protected-sos",
+  });
+  assert.equal(intruderRead.error, null);
+  assert.equal(intruderRead.data?.length, 0);
+
+  // El tutor intruso tampoco puede cambiar el estado de la alerta
+  const intruderAck = await updateSafetyAlertStatusForSession(
+    intruderClient,
+    createdAlert.data.alertId,
+    "ACKNOWLEDGED"
+  );
+  assert.equal(intruderAck.data, null);
+  assert.match(intruderAck.error ?? "", /autorización/i);
+
+  // Sigue ACTIVE para el padre legítimo
+  const ownerRead = await loadSafetyAlertsForSession(ownerClient);
+  assert.equal(ownerRead.data?.length, 1);
+  assert.equal(ownerRead.data?.[0].status, "ACTIVE");
+});
+
+test("20. Migración 202612070001 y suscripciones Supabase Realtime activas en paneles de responsable, estudiante, asistido y destinos", () => {
+  const migrationPath = path.resolve(
+    __dirname,
+    "../supabase/migrations/202612070001_safety_alerts_and_realtime.sql"
+  );
+  const sql = fs.readFileSync(migrationPath, "utf8");
+
+  assert.match(sql, /create table if not exists public\.safety_alerts/i);
+  assert.match(sql, /alter table public\.safety_alerts enable row level security/i);
+  assert.match(sql, /create or replace function public\.trigger_safety_alert/i);
+  assert.match(sql, /create or replace function public\.update_safety_alert_status/i);
+  assert.doesNotMatch(sql, /insert\s+into\s+public\.location_shares/i);
+  assert.doesNotMatch(sql, /update\s+public\.location_shares/i);
+  for (const table of [
+    "safety_alerts",
+    "guardian_destinations",
+    "guardian_relationships",
+    "student_profiles",
+    "assisted_profiles",
+  ]) {
+    assert.match(sql, new RegExp(`'${table}'`));
+  }
+  assert.match(sql, /supabase_realtime/i);
+  assert.match(sql, /notify pgrst,\s*'reload schema'/i);
+
+  const sosPanelCode = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/location/SafetyAlertButtonPanel.tsx"),
+    "utf8"
+  );
+  const destPanelCode = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/location/GuardianDestinationsPanel.tsx"),
+    "utf8"
+  );
+  const studentCode = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/student/StudentProfileDashboard.tsx"),
+    "utf8"
+  );
+  const assistedCode = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/assisted/AssistedProfileDashboard.tsx"),
+    "utf8"
+  );
+  const responsibleCode = fs.readFileSync(
+    path.resolve(__dirname, "../src/components/parent/ResponsibleDashboard.tsx"),
+    "utf8"
+  );
+
+  assert.match(sosPanelCode, /table:\s*"safety_alerts"/);
+  assert.match(destPanelCode, /table:\s*"guardian_destinations"/);
+  assert.match(studentCode, /<SafetyAlertButtonPanel/);
+  assert.match(studentCode, /table:\s*"student_profiles"/);
+  assert.match(assistedCode, /<SafetyAlertButtonPanel/);
+  assert.match(assistedCode, /table:\s*"assisted_profiles"/);
+  assert.match(responsibleCode, /table:\s*"safety_alerts"/);
+  assert.match(responsibleCode, /table:\s*"guardian_destinations"/);
+  assert.match(responsibleCode, /table:\s*"student_profiles"/);
+  assert.match(responsibleCode, /table:\s*"assisted_profiles"/);
 });

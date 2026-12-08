@@ -195,9 +195,83 @@ export type Database = {
         };
         Relationships: [];
       };
+      safety_alerts: {
+        Row: {
+          id: string;
+          dependent_id: string;
+          alert_type: "SOS" | "HELP_REQUEST";
+          status: "ACTIVE" | "ACKNOWLEDGED" | "RESOLVED";
+          message: string | null;
+          latitude: number | null;
+          longitude: number | null;
+          accuracy: number | null;
+          acknowledged_by: string | null;
+          acknowledged_at: string | null;
+          resolved_by: string | null;
+          resolved_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          dependent_id: string;
+          alert_type?: "SOS" | "HELP_REQUEST";
+          status?: "ACTIVE" | "ACKNOWLEDGED" | "RESOLVED";
+          message?: string | null;
+          latitude?: number | null;
+          longitude?: number | null;
+          accuracy?: number | null;
+        };
+        Update: {
+          status?: "ACTIVE" | "ACKNOWLEDGED" | "RESOLVED";
+          message?: string | null;
+          latitude?: number | null;
+          longitude?: number | null;
+          accuracy?: number | null;
+          acknowledged_by?: string | null;
+          acknowledged_at?: string | null;
+          resolved_by?: string | null;
+          resolved_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
+      trigger_safety_alert: {
+        Args: {
+          p_alert_type?: string;
+          p_message?: string | null;
+          p_latitude?: number | null;
+          p_longitude?: number | null;
+          p_accuracy?: number | null;
+        };
+        Returns: {
+          alert_id: string;
+          dependent_id: string;
+          alert_type: "SOS" | "HELP_REQUEST";
+          status: "ACTIVE";
+          created_at: string;
+          deduplicated?: boolean;
+        };
+      };
+      update_safety_alert_status: {
+        Args: {
+          p_alert_id: string;
+          p_next_status: "ACKNOWLEDGED" | "RESOLVED";
+        };
+        Returns: {
+          alert_id: string;
+          dependent_id: string;
+          status: "ACKNOWLEDGED" | "RESOLVED";
+          acknowledged_by: string | null;
+          acknowledged_at: string | null;
+          resolved_by: string | null;
+          resolved_at: string | null;
+          updated_at: string;
+        };
+      };
       create_dependent_profile: {
         Args: {
           p_dependent_role: string;

@@ -1,12 +1,13 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Copy, HeartPulse, KeyRound, LockKeyhole, LogOut, MapPin, ShieldCheck, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase/client";
 import LocationSharingPanel from "@/components/location/LocationSharingPanel";
 import GuardianDestinationsPanel from "@/components/location/GuardianDestinationsPanel";
+import SafetyAlertButtonPanel from "@/components/location/SafetyAlertButtonPanel";
 import ProfileEditControls from "@/components/profile/ProfileEditControls";
 import { generateDependentLinkCodeAction } from "@/app/parent/actions";
 import {
@@ -63,8 +64,14 @@ export default function StudentProfileDashboard() {
   const [copiedCode, setCopiedCode] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const isEditingRef = useRef(false);
+
+  useEffect(() => {
+    isEditingRef.current = isEditingProfile;
+  }, [isEditingProfile]);
 
   const age = useMemo(() => {
     if (!form.birthDate) return null;
@@ -109,18 +116,60 @@ export default function StudentProfileDashboard() {
           supportNeeds: profile.support_needs ?? "",
           emergencyNotes: profile.emergency_notes ?? "",
         };
-        setForm(loadedForm);
+        if (!isEditingRef.current) {
+          setForm(loadedForm);
+        }
         setSavedForm(loadedForm);
         if (profile.profile_status === "ACTIVE" || profile.profile_status === "PENDING" || profile.profile_status === "INCOMPLETE") {
           setProfileStatus(profile.profile_status);
         }
       }
       const currentRelationship = relationships?.[0];
-      if (currentRelationship) setRelationship({ relationship: currentRelationship.relationship, status: currentRelationship.status });
+      setRelationship(
+        currentRelationship
+          ? { relationship: currentRelationship.relationship, status: currentRelationship.status }
+          : null
+      );
       setIsLoading(false);
     }
 
     void loadProfile();
+  }, [user, refreshKey]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`student-profile-live-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "student_profiles",
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => {
+          setRefreshKey((current) => current + 1);
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "guardian_relationships",
+          filter: `dependent_id=eq.${user.id}`,
+        },
+        () => {
+          setRefreshKey((current) => current + 1);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
   }, [user]);
 
   function updateField(field: keyof StudentForm, value: string) {
@@ -266,6 +315,11 @@ export default function StudentProfileDashboard() {
             </div>
           </div>
         )}
+
+        <SafetyAlertButtonPanel
+          userId={user?.id ?? ""}
+          hasActiveResponsible={relationship?.status === "ACTIVE"}
+        />
 
         <form onSubmit={saveProfile} className="mt-6 space-y-5">
           {!isEditingProfile && (

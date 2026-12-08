@@ -1,12 +1,13 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Copy, HeartHandshake, KeyRound, LogOut, MapPin, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase/client";
 import LocationSharingPanel from "@/components/location/LocationSharingPanel";
 import GuardianDestinationsPanel from "@/components/location/GuardianDestinationsPanel";
+import SafetyAlertButtonPanel from "@/components/location/SafetyAlertButtonPanel";
 import ProfileEditControls from "@/components/profile/ProfileEditControls";
 import { generateDependentLinkCodeAction } from "@/app/parent/actions";
 import {
@@ -95,8 +96,14 @@ export default function AssistedProfileDashboard() {
   const [copiedCode, setCopiedCode] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const isEditingRef = useRef(false);
+
+  useEffect(() => {
+    isEditingRef.current = isEditingProfile;
+  }, [isEditingProfile]);
 
   useEffect(() => {
     if (!user?.id) {
@@ -142,20 +149,64 @@ export default function AssistedProfileDashboard() {
           mobilityNeeds: getStringArray(data.mobility_needs),
           orientationNotes: data.orientation_notes ?? "",
         };
-        setForm(loadedForm);
+        if (!isEditingRef.current) {
+          setForm(loadedForm);
+        }
         setSavedForm(loadedForm);
         setStatus(data.profile_status ?? "INCOMPLETE");
       } else {
         const fallbackForm: AssistedForm = { ...emptyForm, fullName: userName };
-        setForm(fallbackForm);
+        if (!isEditingRef.current) {
+          setForm(fallbackForm);
+        }
         setSavedForm(fallbackForm);
       }
       const currentRel = relationships?.[0];
-      if (currentRel) setRelationship({ relationship: currentRel.relationship, status: currentRel.status });
+      setRelationship(
+        currentRel
+          ? { relationship: currentRel.relationship, status: currentRel.status }
+          : null
+      );
       setIsLoading(false);
     }
 
     void loadProfile();
+  }, [user, refreshKey]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`assisted-profile-live-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "assisted_profiles",
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => {
+          setRefreshKey((current) => current + 1);
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "guardian_relationships",
+          filter: `dependent_id=eq.${user.id}`,
+        },
+        () => {
+          setRefreshKey((current) => current + 1);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
   }, [user]);
 
   const age = useMemo(() => calculateAge(form.birthDate), [form.birthDate]);
@@ -308,6 +359,11 @@ export default function AssistedProfileDashboard() {
         )}
 
         {(message || error) && <p role={error ? "alert" : "status"} className={`mt-4 rounded-lg border px-4 py-3 text-sm ${error ? "border-accent-red/30 bg-accent-red/10 text-accent-red" : "border-accent-green/30 bg-accent-green/10 text-accent-green"}`}>{error ?? message}</p>}
+
+        <SafetyAlertButtonPanel
+          userId={user.id}
+          hasActiveResponsible={relationship?.status === "ACTIVE"}
+        />
 
         <form onSubmit={(event) => void saveProfile(event)} className="mt-6 space-y-5">
           {!isEditingProfile && (

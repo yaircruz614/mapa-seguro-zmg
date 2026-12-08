@@ -37,6 +37,11 @@ export default function GuardianDestinationsPanel({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!dependentId) {
+      setDestinations([]);
+      setIsLoading(false);
+      return;
+    }
     let active = true;
 
     async function loadDestinations() {
@@ -63,6 +68,30 @@ export default function GuardianDestinationsPanel({
       active = false;
     };
   }, [dependentId, refreshKey]);
+
+  useEffect(() => {
+    if (!dependentId) return;
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`dependent-destinations-${dependentId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "guardian_destinations",
+          filter: `dependent_id=eq.${dependentId}`,
+        },
+        () => {
+          setRefreshKey((current) => current + 1);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [dependentId]);
 
   async function updateDestination(destination: GuardianDestination) {
     const transition = getGuardianDestinationTransition(destination.status);
